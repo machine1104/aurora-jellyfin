@@ -1,0 +1,298 @@
+/* =====================================================================
+ * Apple TV refresh: glass, top shelf carousel, depth cards, springs.
+ * Loaded after styles.css, so these rules win.
+ * ===================================================================== */
+:root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+.tab { color: rgba(255,255,255,0.72); font-weight: 600; transition: transform 0.45s var(--spring), background 0.2s, color 0.2s; }
+.tab.selected { background: rgba(255,255,255,0.16); }
+.avatar { background: linear-gradient(135deg, #8e7cff, #3fc6ff); transition: transform 0.45s var(--spring), box-shadow 0.2s; }
+.topbar-float { position: absolute; top: 0; left: 0; right: 0; z-index: 5; transition: transform 0.6s var(--ease), opacity 0.5s; }
+.home.in-rows .topbar-float { transform: translateY(-18rem); opacity: 0; }
+
+/* Ken Burns backdrop + dim layer */
+.backdrop.kenburns .backdrop-img { top: -4%; left: -4%; right: -4%; bottom: -4%; animation: kenburns 26s ease-in-out infinite alternate; }
+@keyframes kenburns { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.12) translate(-2%, -1.5%); } }
+.backdrop-dim { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; transition: opacity 0.8s var(--ease); pointer-events: none; }
+.backdrop-shade {
+  background:
+    linear-gradient(90deg, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.35) 45%, rgba(0,0,0,0) 70%),
+    linear-gradient(0deg, #000 0%, rgba(0,0,0,0.6) 30%, rgba(0,0,0,0) 62%);
+}
+
+/* Top shelf (home hero) */
+.home .hero { position: relative; height: 108rem; padding: 0 var(--side); display: block; }
+.home .hero-info { position: absolute; left: var(--side); bottom: 25rem; width: 86rem; max-width: none; transition: opacity 0.5s; }
+.home.in-rows .hero-info, .home.in-rows .dots { opacity: 0; }
+.home .hero-logo { max-width: 62rem; max-height: 22rem; margin-bottom: 2.6rem; }
+.home .hero-overview { -webkit-line-clamp: 3; font-size: 2.5rem; color: rgba(255,255,255,0.86); }
+.home .actions { margin-top: 3.4rem; }
+.dots { position: absolute; left: var(--side); bottom: 19.6rem; display: flex; transition: opacity 0.4s; }
+.dot { position: relative; width: 1.2rem; height: 1.2rem; border-radius: 0.6rem; margin-right: 1.2rem; overflow: hidden; background: rgba(255,255,255,0.35); transition: width 0.5s var(--ease); }
+.dot.on { width: 5.6rem; }
+.dot.on::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #fff; transform-origin: left; animation: dotfill 8s linear forwards; }
+.home.in-rows .dot.on::after { animation-play-state: paused; }
+@keyframes dotfill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.home .hero + .shelf { margin-top: -17rem; }
+.home .shelf-title { font-size: 3.1rem; font-weight: 700; }
+
+/* Glass buttons with springs */
+.pill-btn, .round-btn {
+  background: rgba(255,255,255,0.16);
+  box-shadow: inset 0 0.1rem 0 rgba(255,255,255,0.25);
+  transition: transform 0.45s var(--spring), background 0.2s, color 0.2s, box-shadow 0.3s;
+}
+.pill-btn.primary { background: rgba(255,255,255,0.9); color: #000; }
+.pill-btn:focus { transform: scale(1.1); }
+.round-btn:focus { transform: scale(1.15); }
+.chip, .setting, .menu-item, .key, .person-photo { transition-timing-function: var(--spring); }
+
+/* Depth cards */
+.card-wrap.landscape, .card-wrap.resume { width: 50rem; margin-right: 4.4rem; }
+.card.landscape, .card.resume { height: 28.125rem; }
+.card.tilt {
+  overflow: hidden;
+  transform: perspective(90rem) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1);
+  transition: transform 0.55s var(--spring), box-shadow 0.45s var(--ease);
+}
+.card.tilt:focus { transform: perspective(90rem) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.1); box-shadow: 0 4rem 7rem rgba(0,0,0,0.7); }
+.card.tilt.idle:focus { animation: sway 5s ease-in-out infinite; }
+@keyframes sway {
+  0%, 100% { transform: perspective(90rem) rotateX(1.5deg) rotateY(-2deg) scale(1.1); }
+  50% { transform: perspective(90rem) rotateX(-1.5deg) rotateY(2deg) scale(1.1); }
+}
+.card .card-bg { position: absolute; top: -5%; left: -5%; width: 110%; height: 110%; object-fit: cover;
+  transform: translate(var(--px, 0), var(--py, 0)); transition: transform 0.55s var(--ease); }
+.card-grad { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 55%); }
+.card-logo { position: absolute; left: 2.6rem; bottom: 2.4rem; max-width: 58%; max-height: 9rem; object-fit: contain; object-position: left bottom;
+  filter: drop-shadow(0 0.3rem 1rem rgba(0,0,0,0.7));
+  transform: translate(calc(var(--px, 0rem) * -1.6), calc(var(--py, 0rem) * -1.6)); transition: transform 0.55s var(--ease); }
+.card .gloss { position: absolute; top: 0; left: 0; right: 0; bottom: 0; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,0.3), rgba(255,255,255,0) 55%); }
+.card:focus .gloss { opacity: 1; }
+
+.card-wrap.has-logo .card-caption { opacity: 0; }
+.card-wrap.has-logo .card:focus + .card-caption { opacity: 1; transform: translateY(2.2rem); }
+.card-caption { transition: transform 0.5s var(--spring), opacity 0.3s; }
+.card-wrap.resume .card:focus + .card-caption { transform: translateY(2.2rem); }
+.progress { height: 0.7rem; bottom: 2rem; left: 2.4rem; right: 2.4rem; }
+
+/* Details: season text tabs + info grid */
+.season-tabs { padding: 1rem var(--side) 0; }
+.season-tab {
+  flex: 0 0 auto; margin-right: 4rem; padding: 0.8rem 0; font-size: 2.8rem; font-weight: 600; color: rgba(255,255,255,0.5);
+  border-bottom: 0.3rem solid transparent; transition: color 0.2s, transform 0.4s var(--spring);
+}
+.season-tab.on { color: #fff; border-bottom-color: #fff; }
+.season-tab:focus { color: #fff; transform: scale(1.12); }
+.info-grid { display: flex; flex-wrap: wrap; width: 100%; padding: 2rem var(--side) 4rem; text-align: left; cursor: default; border-radius: 0; }
+.info-cell { width: 33.33%; padding: 0 4rem 3.4rem 0; }
+.info-cell b { display: block; font-size: 1.9rem; font-weight: 600; letter-spacing: 0.08rem; text-transform: uppercase; color: rgba(235,235,245,0.55); margin-bottom: 0.8rem; }
+.info-cell p { font-size: 2.3rem; line-height: 1.45; white-space: pre-line; color: rgba(255,255,255,0.9); }
+.info-grid:focus { background: rgba(255,255,255,0.04); }
+
+/* Player: trickplay preview while scrubbing */
+.player-bottom {
+  left: var(--side); right: var(--side); bottom: 6rem; padding: 2.6rem 3.4rem 2rem; border-radius: 2.8rem;
+  background: linear-gradient(180deg, rgba(255,255,255,0.14), rgba(255,255,255,0.05));
+  -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6);
+  box-shadow: inset 0 0.1rem 0 rgba(255,255,255,0.3);
+}
+
+.trick { position: absolute; bottom: 4.4rem; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.trick-img { border-radius: 1.2rem; border: 0.3rem solid rgba(255,255,255,0.9); box-shadow: 0 2rem 4rem rgba(0,0,0,0.6); background-repeat: no-repeat; }
+.trick-time { margin-top: 1rem; font-size: 2.4rem; font-weight: 700; text-shadow: 0 0.2rem 0.8rem #000; font-variant-numeric: tabular-nums; }
+
+/* Profiles */
+.profiles { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 30%, #2b2440 0%, #0b0b10 60%, #000 100%); overflow: hidden; }
+.profiles h1 { position: relative; font-size: 5.2rem; font-weight: 700; margin-bottom: 8rem; }
+.profile-list { position: relative; display: flex; }
+.profile-item { width: 24rem; margin: 0 4rem; text-align: center; }
+.profile-photo { width: 22rem; height: 22rem; border-radius: 50%; font-size: 9.6rem; font-weight: 700; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1rem 3rem rgba(0,0,0,0.4);
+  transition: transform 0.5s var(--spring), box-shadow 0.3s; }
+.profile-photo.add { background: rgba(255,255,255,0.1); font-weight: 300; }
+.profile-photo:focus { transform: scale(1.15); box-shadow: 0 0 0 0.6rem #fff, 0 3rem 6rem rgba(0,0,0,0.6); }
+.profile-label { margin-top: 2.8rem; font-size: 3rem; font-weight: 600; color: rgba(255,255,255,0.6); transition: color 0.2s, transform 0.5s var(--spring); }
+.profile-server { font-size: 1.9rem; color: rgba(255,255,255,0.4); margin-top: 0.4rem; transition: transform 0.5s var(--spring); }
+.profile-photo:focus ~ .profile-label, .profile-photo:focus ~ .profile-server { color: #fff; transform: translateY(1.8rem); }
+
+/* Screensaver */
+.saver { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60; background: #000; animation: fadeIn 1.2s; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.saver-img { position: absolute; top: -5%; left: -5%; right: -5%; bottom: -5%; background-size: cover; background-position: center;
+  opacity: 0; transition: opacity 2.5s ease; animation: kenburns 24s ease-in-out infinite alternate; }
+.saver-img.on { opacity: 1; }
+.saver-shade { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, rgba(0,0,0,0.6), rgba(0,0,0,0) 40%), linear-gradient(180deg, rgba(0,0,0,0.35), rgba(0,0,0,0) 25%); }
+.saver-clock { position: absolute; top: 6rem; right: var(--side); font-size: 6.4rem; font-weight: 300; text-shadow: 0 0.2rem 2rem rgba(0,0,0,0.6); }
+.saver-name { position: absolute; left: var(--side); bottom: 8rem; font-size: 2.6rem; color: rgba(255,255,255,0.85); text-shadow: 0 0.2rem 1.2rem rgba(0,0,0,0.8); animation: fadeUp 1.2s var(--ease); }
+.saver-name img { display: block; max-height: 11rem; max-width: 46rem; margin-bottom: 1.4rem; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .player-bottom { background: rgba(36,36,42,0.94); }
+}
+
+/* Logos keep their aspect ratio (overrides .card img from styles.css). */
+.card .card-logo { width: auto; height: auto; object-fit: contain; }
+
+/* Room below the last row, so it can scroll up like the others (a reachable target means no page drift). */
+.home .page-end, .library .page-end { height: 62rem; }
+
+/* Burger + Plex-style sidebar (replaces the old top tab bar) */
+.topbar { justify-content: flex-start; }
+.burger {
+  width: 6.4rem; height: 6.4rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff;
+  background: linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.07));
+  -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: inset 0 0.1rem 0 rgba(255,255,255,0.35), 0 1rem 3rem rgba(0,0,0,0.35);
+  transition: transform 0.45s var(--spring), background 0.2s, color 0.2s;
+}
+.burger .icon { width: 3.2rem; height: 3.2rem; }
+.burger:focus { background: #fff; color: #000; transform: scale(1.12); }
+
+.sidebar-layer { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60; }
+.sidebar-scrim { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); animation: fadeIn 0.3s; }
+.sidebar {
+  position: absolute; top: 0; left: 0; bottom: 0; width: 48rem; padding: 7rem 3.6rem 4rem;
+  background: rgba(24,24,30,0.82);
+  -webkit-backdrop-filter: blur(50px) saturate(1.6); backdrop-filter: blur(50px) saturate(1.6);
+  box-shadow: 2rem 0 6rem rgba(0,0,0,0.5); border-radius: 0 3.2rem 3.2rem 0;
+  animation: slideIn 0.35s var(--ease);
+}
+@keyframes slideIn { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.sidebar-user { display: flex; align-items: center; margin-bottom: 4rem; padding: 0 1rem; }
+.avatar-dot { width: 7rem; height: 7rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #8e7cff, #3fc6ff); font-size: 3.2rem; font-weight: 700; margin-right: 2rem; }
+.sidebar-name { font-size: 3.2rem; font-weight: 700; }
+.side-item {
+  display: flex; align-items: center; width: 100%; padding: 2rem 2.4rem; margin-bottom: 0.8rem; border-radius: 1.8rem;
+  font-size: 2.8rem; font-weight: 600; color: rgba(255,255,255,0.8); text-align: left;
+  transition: transform 0.4s var(--spring), background 0.2s, color 0.2s;
+}
+.side-item .icon { width: 3.4rem; height: 3.4rem; margin-right: 2rem; flex: 0 0 auto; }
+.side-item.selected { background: rgba(255,255,255,0.14); color: #fff; }
+.side-item:focus { background: #fff; color: #000; transform: scale(1.04); }
+
+.scrub-hit { position: absolute; left: 0; right: 0; top: -2.6rem; bottom: -2.6rem; pointer-events: none; cursor: pointer; }
+.player-ui.show .scrub-hit { pointer-events: auto; }
+
+/* =====================================================================
+ * Player "Bold": big title bottom-left, one bar segment per chapter,
+ * labelled buttons; chapters and tracks open on demand.
+ * ===================================================================== */
+.spinner, .subtitle-line { pointer-events: none; }
+.subtitle-line.raised.bold { bottom: 46rem; }
+.subtitle-line.raised.chapters { bottom: 60rem; }
+.subtitle-line.raised.next { bottom: 54rem; }
+
+.player.bold .player-ui { background: none; }
+.bold-shade { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.2) 45%, transparent 65%), linear-gradient(0deg, rgba(0,0,0,0.88) 0%, transparent 48%); }
+.player-ui.paused .bold-shade { background: linear-gradient(90deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.35) 100%), linear-gradient(0deg, rgba(0,0,0,0.9) 0%, transparent 55%); }
+.player.bold .bold-bottom, .player.bold .bold-chapters-wrap {
+  position: absolute; left: var(--side); right: var(--side); bottom: 8rem; top: auto; padding: 0; border-radius: 0;
+  background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+
+/* Title block */
+.bold-title { margin-bottom: 4.4rem; max-width: 110rem; }
+.bold-eyebrow { font-size: 2.2rem; font-weight: 800; letter-spacing: 0.2em; text-transform: uppercase; color: #ffcf7a; }
+.bold-title h2 { margin: 1.2rem 0 0; font-size: 8.6rem; line-height: 0.95; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bold-now { margin-top: 1.8rem; font-size: 3rem; color: rgba(255,255,255,0.8); }
+.bold-now b { color: #fff; font-weight: 700; }
+
+/* Bar: one segment per chapter, the current one thicker */
+.bold-segs { position: relative; display: flex; align-items: center; height: 1.8rem; }
+.bseg { position: relative; height: 1.2rem; margin-right: 0.8rem; border-radius: 0.6rem; background: rgba(255,255,255,0.22); overflow: hidden; transition: height 0.3s var(--ease); }
+.bseg:last-of-type { margin-right: 0; }
+.bseg i { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; }
+.bseg.cur { height: 1.8rem; }
+.bseg.cur i { background: linear-gradient(90deg, #fff, #ffcf7a); }
+.bold-segs .scrub-hit { top: -2rem; bottom: -2rem; }
+.bold-segs .trick { bottom: 4rem; }
+.trick-chapter { font-size: 2rem; color: rgba(255,255,255,0.7); margin-top: 0.4rem; text-shadow: 0 0.2rem 0.8rem #000; }
+
+/* Buttons on the left, elapsed / remaining on the right */
+.bold-row { display: flex; align-items: center; justify-content: space-between; margin-top: 2.6rem; }
+.bold-time { font-size: 2.8rem; color: rgba(255,255,255,0.85); font-variant-numeric: tabular-nums; }
+.bold-pills { display: flex; pointer-events: none; }
+.player-ui.show .bold-pills, .player-ui.show .bold-chapters { pointer-events: auto; }
+.bpill { flex: 0 0 auto; display: flex; align-items: center; margin-right: 1.6rem; padding: 1.6rem 2.8rem; border-radius: 4rem; font-size: 2.4rem; font-weight: 600;
+  color: #fff; white-space: nowrap; background: rgba(255,255,255,0.14); transition: transform 0.4s var(--spring), background 0.2s, color 0.2s; }
+.bpill .icon { width: 2.8rem; height: 2.8rem; margin-right: 1.2rem; }
+.bpill:focus { background: #fff; color: #000; transform: scale(1.08); }
+
+/* Pause symbol over the picture */
+.pause-badge { position: absolute; left: 50%; top: 50%; width: 19.2rem; height: 19.2rem; margin: -9.6rem 0 0 -9.6rem; border-radius: 50%; z-index: 3;
+  display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); color: #fff; font-size: 9.2rem;
+  opacity: 0; transform: scale(0.8); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+.pause-badge.show { opacity: 1; transform: none; }
+
+/* Chapters (▼) */
+.bold-h3 { font-size: 3rem; font-weight: 700; margin: 3.4rem 0 2.4rem; }
+.bold-chapters { position: relative; display: flex; overflow: hidden; margin: 0 -2.4rem; padding: 2rem 2.4rem; pointer-events: none; }
+.bchap { flex: 0 0 auto; width: 36rem; margin-right: 2.4rem; border-radius: 1.8rem; overflow: hidden; background: #1a1a1f; text-align: left; color: #fff;
+  transition: transform 0.45s var(--spring), box-shadow 0.2s; }
+.bchap-img { position: relative; width: 36rem; height: 20.2rem; background: #111; overflow: hidden; }
+.bchap-thumb { position: absolute; left: 0; top: 0; background-repeat: no-repeat; }
+.bchap-num { position: absolute; left: 1.4rem; bottom: 0.6rem; font-size: 6.4rem; font-weight: 900; line-height: 1; text-shadow: 0 0.4rem 2rem rgba(0,0,0,0.6); }
+.bchap-cap { padding: 1.4rem 1.8rem 1.8rem; }
+.bchap-cap b { display: block; font-size: 2.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bchap-cap span { font-size: 1.8rem; color: rgba(255,255,255,0.55); }
+.bchap.played .bchap-img { opacity: 0.55; }
+.bchap:focus { transform: scale(1.08); box-shadow: 0 0 0 0.4rem #fff, 0 3rem 6rem rgba(0,0,0,0.6); }
+
+/* Audio e sottotitoli: panel on the right, two columns */
+.bold-sheet { position: absolute; right: 0; top: 0; bottom: 0; z-index: 6; width: 82rem; padding: 9rem 7rem; display: flex;
+  background: rgba(12,12,16,0.9); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); animation: slideL 0.4s var(--ease); }
+@keyframes slideL { from { transform: translateX(100%); } to { transform: none; } }
+.bold-col { position: relative; flex: 1; display: flex; flex-direction: column; margin-right: 4rem; }
+.bold-col:last-child { margin-right: 0; }
+.bold-col h4 { margin: 0 0 2.2rem; font-size: 2.2rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.5); }
+.bold-list { position: relative; flex: 1; overflow: hidden; padding: 0.4rem; }
+.bopt { display: block; width: 100%; text-align: left; position: relative; padding: 1.4rem 1.6rem 1.4rem 4.6rem; border-radius: 1.2rem; font-size: 2.6rem; color: rgba(255,255,255,0.7); }
+.bopt.on { color: #fff; font-weight: 700; }
+.bopt.on::before { content: '✓'; position: absolute; left: 1.6rem; color: #ffcf7a; }
+.bopt:focus { background: #fff; color: #000; }
+.bopt:focus::before { color: #000; }
+
+/*
+ * Prompts: "Salta intro / riassunto" and the next-episode card. White = selected (OK acts on it).
+ * Both keep one place, just above the bar, whether the controls are up or not:
+ * with the Magic Remote a button that moves cannot be clicked.
+ */
+@keyframes nextIn { from { opacity: 0; transform: translateX(8rem); } to { opacity: 1; transform: none; } }
+.skip-btn { position: absolute; right: var(--side); bottom: 23rem; z-index: 4; display: flex; align-items: center; padding: 2rem 3.6rem; border-radius: 4.4rem;
+  font-size: 2.6rem; font-weight: 700; cursor: pointer; background: rgba(30,30,36,0.88); color: #fff; box-shadow: 0 1.6rem 4rem rgba(0,0,0,0.5);
+  animation: nextIn 0.35s var(--ease); transition: transform 0.35s var(--spring), bottom 0.3s var(--ease), background 0.2s, color 0.2s; }
+.skip-btn .icon { width: 2.8rem; height: 2.8rem; margin-right: 1.2rem; }
+.skip-btn.sel { background: #fff; color: #000; transform: scale(1.06); }
+.next-up { position: absolute; right: var(--side); bottom: 23rem; z-index: 4; width: 50rem; height: 28.1rem; border-radius: 2.2rem; overflow: hidden; background: #1a1a1f; cursor: pointer;
+  animation: nextIn 0.35s var(--ease); transition: transform 0.35s var(--spring), bottom 0.3s var(--ease), box-shadow 0.2s; }
+.skip-btn.chapters, .next-up.chapters { bottom: 58rem; }
+.next-up.sel { transform: scale(1.04); box-shadow: 0 0 0 0.6rem #fff, 0 3rem 7rem rgba(0,0,0,0.6); }
+.next-up img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.next-up-shade { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: linear-gradient(0deg, rgba(0,0,0,0.95), rgba(0,0,0,0.55) 50%, transparent); }
+.next-up-text { position: absolute; left: 2.6rem; right: 11.6rem; bottom: 2.8rem; }
+.next-up-eyebrow { font-size: 1.7rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #ffcf7a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.next-up-title { margin-top: 0.5rem; font-size: 2.8rem; line-height: 1.15; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.next-up-play { position: absolute; right: 2.4rem; bottom: 2.8rem; width: 6.8rem; height: 6.8rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3.4rem;
+  background: rgba(255,255,255,0.25); color: #fff; transition: background 0.2s, color 0.2s; }
+.next-up.sel .next-up-play { background: #fff; color: #000; }
+.next-up-bar { position: absolute; left: 0; bottom: 0; height: 0.6rem; background: #ffcf7a; transition: width 0.3s linear; }
+.next-hide { position: absolute; right: 1.8rem; top: 1.8rem; padding: 1rem 2.2rem; border-radius: 3rem; font-size: 2rem; font-weight: 700; color: #fff; background: rgba(0,0,0,0.6);
+  transition: background 0.2s, color 0.2s, transform 0.3s var(--spring); }
+.next-hide.sel { background: #fff; color: #000; transform: scale(1.1); }
+
+/* =====================================================================
+ * Details
+ * ===================================================================== */
+/* Buttons never shrink when a row is tight (wider fonts on LG squashed the round ones into ovals). */
+.actions > .round-btn, .actions > .pill-btn { flex: 0 0 auto; }
+.ends-at { white-space: nowrap; }
+.details-info .meta { width: max-content; max-width: 150rem; }
+/* Episodes: when the focused card grows and its title moves down, the description moves with it */
+.episode-overview { transition: transform 0.5s var(--spring); }
+.episode-wrap:focus-within .episode-overview { transform: translateY(2.2rem); }
