@@ -3,7 +3,7 @@ import { deviceId, deviceName } from '../platform'
 import { t } from '../i18n'
 
 export const APP_NAME = 'Aurora'
-export const APP_VERSION = '1.0.0'
+export const APP_VERSION = '1.0.1'
 export const TICKS_PER_MS = 10000
 
 const FIELDS = [
