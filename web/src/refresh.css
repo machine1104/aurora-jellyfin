@@ -139,9 +139,6 @@
 /* Logos keep their aspect ratio (overrides .card img from styles.css). */
 .card .card-logo { width: auto; height: auto; object-fit: contain; }
 
-/* Room below the last row, so it can scroll up like the others (a reachable target means no page drift). */
-.home .page-end, .library .page-end { height: 62rem; }
-
 /* Burger + Plex-style sidebar (replaces the old top tab bar) */
 .topbar { justify-content: flex-start; }
 .burger {
