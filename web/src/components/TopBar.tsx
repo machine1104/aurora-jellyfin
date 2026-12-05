@@ -30,17 +30,37 @@ export function TopBar() {
     { label: t('nav.settings'), route: { name: 'settings' }, icon: 'user' },
   ]
 
+  /** Where focus was when the sidebar opened: closing it goes back there. */
+  const opener = useRef<HTMLElement | null>(null)
+  function openSidebar() {
+    opener.current = document.activeElement as HTMLElement | null
+    setOpen(true)
+  }
   function close(refocus = true) {
     setOpen(false)
-    if (refocus) requestAnimationFrame(() => focusEl(burger.current, { instant: true }))
+    const back = opener.current && opener.current.isConnected ? opener.current : burger.current
+    if (refocus) requestAnimationFrame(() => focusEl(back, { instant: true }))
   }
+
+  // ◀ with nothing more on the left (first card of a row, first column…) opens the sidebar, like the burger.
+  useEffect(() => {
+    const onEdge = (e: Event) => {
+      const el = e.target as HTMLElement
+      const page = burger.current && burger.current.closest('.page')
+      if (open || e.defaultPrevented || (e as CustomEvent).detail.dir !== 'left' || !page || !page.contains(el)) return
+      if (el.closest('[data-nav-layer]')) return   // menus, player…
+      openSidebar()
+    }
+    document.addEventListener('tvedge', onEdge)
+    return () => document.removeEventListener('tvedge', onEdge)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
     requestAnimationFrame(() => side.current && focusFirst(side.current))
-    // Back closes the sidebar instead of leaving the page.
     const onKey = (e: KeyboardEvent) => {
-      if (isBackKey(e) || e.key === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); close() }
+      // Back, or ▶ (the way it came in from the left), closes it and returns to where focus was.
+      if (isBackKey(e) || e.key === 'Backspace' || e.key === 'ArrowRight' || e.keyCode === 39) { e.preventDefault(); e.stopImmediatePropagation(); close() }
     }
     const onClose = () => close()
     window.addEventListener('keydown', onKey, true)
@@ -51,7 +71,7 @@ export function TopBar() {
   return (
     <>
       <nav class="topbar" data-nav-group>
-        <button data-nav data-autofocus ref={burger} class="burger" onClick={() => setOpen(true)} aria-label={t('nav.menu')}>
+        <button data-nav data-autofocus ref={burger} class="burger" onClick={openSidebar} aria-label={t('nav.menu')}>
           <Icon name="menu" />
         </button>
       </nav>

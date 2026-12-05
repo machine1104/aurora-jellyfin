@@ -7,8 +7,10 @@
 .tab { color: rgba(255,255,255,0.72); font-weight: 600; transition: transform 0.45s var(--spring), background 0.2s, color 0.2s; }
 .tab.selected { background: rgba(255,255,255,0.16); }
 .avatar { background: linear-gradient(135deg, #8e7cff, #3fc6ff); transition: transform 0.45s var(--spring), box-shadow 0.2s; }
-.topbar-float { position: absolute; top: 0; left: 0; right: 0; z-index: 5; transition: transform 0.6s var(--ease), opacity 0.5s; }
-.home.in-rows .topbar-float { transform: translateY(-18rem); opacity: 0; }
+.topbar-float { position: absolute; top: 0; left: 0; right: 0; z-index: 5; }
+/* In the rows the menu button slides away (only the button: the sidebar it opens must stay on screen). */
+.topbar-float .topbar { transition: transform 0.6s var(--ease), opacity 0.5s; }
+.home.in-rows .topbar-float .topbar { transform: translateY(-18rem); opacity: 0; }
 
 /* Ken Burns backdrop + dim layer */
 .backdrop.kenburns .backdrop-img { top: -4%; left: -4%; right: -4%; bottom: -4%; animation: kenburns 26s ease-in-out infinite alternate; }
@@ -21,19 +23,20 @@
 }
 
 /* Top shelf (home hero) */
-.home .hero { position: relative; height: 108rem; padding: 0 var(--side); display: block; }
-.home .hero-info { position: absolute; left: var(--side); bottom: 25rem; width: 86rem; max-width: none; transition: opacity 0.5s; }
+/* The top shelf fills the whole screen at any aspect ratio; the rows start right below it. */
+.home .hero { position: relative; height: 100vh; padding: 0 var(--side); display: block; }
+.home .hero-info { position: absolute; left: var(--side); bottom: 17rem; width: 86rem; max-width: none; transition: opacity 0.5s; }
 .home.in-rows .hero-info, .home.in-rows .dots { opacity: 0; }
 .home .hero-logo { max-width: 62rem; max-height: 22rem; margin-bottom: 2.6rem; }
 .home .hero-overview { -webkit-line-clamp: 3; font-size: 2.5rem; color: rgba(255,255,255,0.86); }
 .home .actions { margin-top: 3.4rem; }
-.dots { position: absolute; left: var(--side); bottom: 19.6rem; display: flex; transition: opacity 0.4s; }
+.dots { position: absolute; left: var(--side); bottom: 11.6rem; display: flex; transition: opacity 0.4s; }
 .dot { position: relative; width: 1.2rem; height: 1.2rem; border-radius: 0.6rem; margin-right: 1.2rem; overflow: hidden; background: rgba(255,255,255,0.35); transition: width 0.5s var(--ease); }
 .dot.on { width: 5.6rem; }
 .dot.on::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #fff; transform-origin: left; animation: dotfill 8s linear forwards; }
 .home.in-rows .dot.on::after { animation-play-state: paused; }
 @keyframes dotfill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.home .hero + .shelf { margin-top: -17rem; }
+.home .hero + .shelf { margin-top: 2rem; }
 .home .shelf-title { font-size: 3.1rem; font-weight: 700; }
 
 /* Glass buttons with springs */
@@ -296,3 +299,10 @@
 /* Episodes: when the focused card grows and its title moves down, the description moves with it */
 .episode-overview { transition: transform 0.5s var(--spring); }
 .episode-wrap:focus-within .episode-overview { transform: translateY(2.2rem); }
+
+/* Small chevron at the bottom of the top shelf: there is more below */
+.scroll-hint { position: absolute; left: 50%; bottom: 3.2rem; width: 6rem; height: 4rem; margin-left: -3rem; display: flex; align-items: center; justify-content: center;
+  font-size: 4.4rem; color: rgba(255,255,255,0.7); cursor: pointer; animation: hintBob 2.4s var(--ease) infinite; transition: opacity 0.4s; }
+.scroll-hint:hover { color: #fff; }
+.home.in-rows .scroll-hint { opacity: 0; pointer-events: none; }
+@keyframes hintBob { 0%, 60%, 100% { transform: translateY(0); opacity: 0.7; } 30% { transform: translateY(0.9rem); opacity: 1; } }

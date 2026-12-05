@@ -12,17 +12,28 @@ Aurora is not a skin of the official app: it is written from scratch around the 
 
 ## Screenshots
 
-| | |
-|---|---|
-| ![Home rows](docs/screenshots/home-rows.jpg) | ![Details](docs/screenshots/details.jpg) |
-| ![Sidebar](docs/screenshots/sidebar.jpg) | ![Settings](docs/screenshots/settings.jpg) |
+| ![Player](docs/screenshots/player.jpg) | ![Chapters](docs/screenshots/chapters.jpg) |
+|:--:|:--:|
+| Player: one bar segment per chapter | ▼ opens the chapters |
+| ![Audio and subtitles](docs/screenshots/tracks.jpg) | ![Next episode](docs/screenshots/next-episode.jpg) |
+| Audio and subtitles, remembered per series | Next-episode card during the credits |
+| ![Skip recap](docs/screenshots/skip.jpg) | ![Details](docs/screenshots/details.jpg) |
+| Skip intro / recap | Details |
+| ![Home rows](docs/screenshots/home-rows.jpg) | ![Sidebar](docs/screenshots/sidebar.jpg) |
+| Rows with depth cards | Sidebar menu |
+| ![Settings](docs/screenshots/settings.jpg) | |
+| Settings, with the language | |
 
-Titles, artwork and descriptions come from your own Jellyfin server (here in Italian).
+Titles, artwork and descriptions come from your own Jellyfin server (here partly in Italian).
+On LG the video is drawn on a separate plane that screenshots cannot capture, so the player shots show the episode artwork in its place.
 
 ## What makes it different
 
 **Home**
-- Full-screen "top shelf" carousel of new titles with their logo, Ken Burns artwork and a glass sidebar menu.
+- Full-screen "top shelf" carousel of new titles with their logo and Ken Burns artwork, on any screen shape, with a small chevron
+  hinting at the rows below.
+- A sidebar menu (Home, libraries, Search, Profile) that opens with ◀ when there is nothing more on the left, and closes
+  with ▶ or Back, returning exactly where you were.
 - Depth cards that tilt toward the direction you move and sway gently while selected.
 - **Continue watching** merges what you are watching with the next episodes. Remove a title and it stays hidden
   until you play it again, from any device: the list lives on your Jellyfin server, not in the app.

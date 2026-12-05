@@ -85,6 +85,7 @@ export function Home({ active }: { active: boolean }) {
   function onFocusIn(e: FocusEvent) {
     if (isPointerFocus()) return   // pointing doesn't switch the page between hero and shelves
     const t = e.target as HTMLElement
+    if (t.closest('.sidebar-layer')) return   // the sidebar opens over the page as it is
     setInRows(!!t.closest('.shelf'))
     // The tab bar floats outside the scroller: going back to it scrolls the page to the top.
     if (t.closest('.topbar-float')) {
@@ -98,6 +99,7 @@ export function Home({ active }: { active: boolean }) {
     const t = e.target as HTMLElement
     if (!t.closest('.hero') || featured.length < 2) return
     const dir = (e as CustomEvent).detail.dir
+    if (dir === 'left' || dir === 'right') e.preventDefault()   // the carousel uses it: no sidebar from here
     if (dir === 'right') setSlide((s) => (s + 1) % featured.length)
     if (dir === 'left') setSlide((s) => (s - 1 + featured.length) % featured.length)
   }
@@ -152,6 +154,11 @@ export function Home({ active }: { active: boolean }) {
             <div class="dots">
               {featured.map((_, i) => <span key={i + '-' + (i === slide ? slide : 'x')} class={'dot' + (i === slide ? ' on' : '')} />)}
             </div>
+          ) : null}
+          {rows && rows.length ? (
+            <button class="scroll-hint" aria-label={rows[0].title} onClick={() => focusEl(root.current?.querySelector('.shelf [data-nav]') as HTMLElement)}>
+              <Icon name="chevronDown" />
+            </button>
           ) : null}
         </section>
         {rows === null ? <div class="loading">{t('app.loading')}</div> : null}

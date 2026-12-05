@@ -154,7 +154,7 @@ function move(dir: Dir): boolean {
     if (score < bestScore) { bestScore = score; best = el }
   }
   if (!best) {
-    from.dispatchEvent(new CustomEvent('tvedge', { bubbles: true, detail: { dir } }))
+    from.dispatchEvent(new CustomEvent('tvedge', { bubbles: true, cancelable: true, detail: { dir } }))
     return false
   }
 
