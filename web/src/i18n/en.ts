@@ -1,0 +1,171 @@
+/**
+ * English: the reference language. Every other language file has the same keys.
+ * To add a language: copy this file (e.g. de.ts), translate the values, and add it to LANGUAGES in index.ts.
+ * {name} placeholders are filled in by t('key', { name: … }).
+ */
+const en = {
+  // General
+  'app.loading': 'Loading…',
+  'app.cannotReachServer': 'Cannot reach the server',
+  'app.backAgainToExit': 'Press Back again to exit',
+  'app.opFailed': 'Something went wrong',
+  'app.cancel': 'Cancel',
+  'app.yes': 'Yes',
+  'app.no': 'No',
+
+  // Sidebar
+  'nav.menu': 'Menu',
+  'nav.home': 'Home',
+  'nav.search': 'Search',
+  'nav.settings': 'Profile and settings',
+
+  // Home
+  'home.continue': 'Continue watching',
+  'home.moviesAdded': 'Recently added in {library}',
+  'home.newEpisodes': '{library} · new episodes',
+  'home.empty': 'Nothing here yet. Add movies and shows to your server.',
+  'home.episodes': 'Episodes',
+
+  // Shared actions
+  'action.play': 'Play',
+  'action.resume': 'Resume',
+  'action.fromStart': 'From the beginning',
+  'action.playFromStart': 'Play from the beginning',
+  'action.details': 'Details',
+  'action.more': 'More',
+  'action.goToSeries': 'Go to series',
+  'action.delete': 'Delete',
+  'action.markWatched': 'Mark as watched',
+  'action.markUnwatched': 'Mark as unwatched',
+  'action.markedWatched': 'Marked as watched',
+  'action.markedUnwatched': 'Marked as unwatched',
+  'action.addFavorite': 'Add to favorites',
+  'action.removeFavorite': 'Remove from favorites',
+  'action.addedFavorite': 'Added to favorites',
+  'action.removedFavorite': 'Removed from favorites',
+  'action.removeFromContinue': 'Remove from Continue watching',
+  'action.removedFromContinue': 'Removed from Continue watching',
+
+  // Cards
+  'card.resumeLeft': 'Resume · {time}',
+  'card.next': 'Next',
+  'time.minutesLeft': '{min} min left',
+  'time.hoursLeft': '{h} h {min} min left',
+  'time.runtime': '{min} min',
+  'time.runtimeHours': '{h} h {min} min',
+  'time.endsAt': 'Ends at {time}',
+
+  // Item menu
+  'menu.deleteQuestion': 'Delete “{name}” for good?',
+  'menu.deleteSeries': 'All its episodes and files will be deleted from the server.',
+  'menu.deleteFile': 'The file will be deleted from the server.',
+  'menu.cannotUndo': 'This cannot be undone.',
+  'menu.deleteForever': 'Delete for good',
+  'menu.deleting': 'Deleting…',
+  'menu.deleteEllipsis': 'Delete…',
+  'menu.deleted': '“{name}” deleted',
+  'menu.noPermission': 'You are not allowed to delete this',
+  'menu.deleteFailed': 'Could not delete',
+
+  // Details
+  'details.loadFailed': 'Could not load this title.',
+  'details.watched': 'Watched',
+  'details.watchedUndo': 'Watched · mark as unwatched',
+  'details.favorite': 'Favorite',
+  'details.inFavorites': 'In favorites',
+  'details.season': '{n} season',
+  'details.seasons': '{n} seasons',
+  'details.inCollection': 'In this collection',
+  'details.similar': 'You might also like',
+  'details.cast': 'Cast and crew',
+  'details.director': 'Director',
+  'details.info': 'Information',
+  'details.genre': 'Genre',
+  'details.writers': 'Writers',
+  'details.studio': 'Studio',
+  'details.released': 'Released',
+  'details.runtime': 'Runtime',
+  'details.video': 'Video',
+  'details.audio': 'Audio',
+  'details.subtitles': 'Subtitles',
+
+  // Library
+  'library.sort': 'Sort: {by}',
+  'library.sortAdded': 'Recently added',
+  'library.sortTitle': 'Title',
+  'library.sortYear': 'Year',
+  'library.sortRating': 'Rating',
+  'library.unwatched': 'Unwatched',
+  'library.count': '{n} titles',
+  'library.empty': 'No titles.',
+
+  // Search
+  'search.placeholder': 'Search movies, shows and episodes',
+  'search.space': 'space',
+  'search.delete': '⌫ delete',
+  'search.clear': 'clear',
+  'search.noResults': 'No results for “{q}”.',
+
+  // Login and profiles
+  'login.connect': 'Connect to your server',
+  'login.address': 'Server address',
+  'login.continue': 'Continue',
+  'login.connecting': 'Connecting…',
+  'login.unreachable': 'Server not reachable. Check the address (e.g. 192.168.1.10:8096).',
+  'login.how': 'How do you want to sign in?',
+  'login.withQuick': 'Sign in with Quick Connect',
+  'login.withPassword': 'Sign in with user and password',
+  'login.signIn': 'Sign in',
+  'login.signingIn': 'Signing in…',
+  'login.user': 'User name',
+  'login.password': 'Password',
+  'login.wrong': 'Wrong user name or password.',
+  'login.failed': 'Could not sign in.',
+  'login.quickHelp': 'On your phone or computer open Jellyfin → Profile → Quick Connect and enter this code:',
+  'login.quickWaiting': 'Waiting for confirmation…',
+  'login.quickUnavailable': 'Quick Connect is not available.',
+  'profiles.who': 'Who is watching?',
+  'profiles.add': 'Add',
+  'profiles.addProfile': 'Add profile',
+
+  // Settings
+  'settings.language': 'Language',
+  'settings.quality': 'Streaming quality',
+  'settings.qualityAuto': 'Automatic (highest)',
+  'settings.autoSubs': 'Automatic subtitles',
+  'settings.autoSubsOnlyDefault': 'Only when marked as default',
+  'settings.autoplay': 'Play next episode',
+  'settings.navSound': 'Navigation sound',
+  'settings.screensaver': 'Artwork screensaver',
+  'settings.after4min': 'After 4 minutes',
+  'settings.switchProfile': 'Switch profile',
+  'settings.profiles': '{n} profiles',
+  'settings.addProfile': 'Add profile',
+  'settings.otherUser': 'Another Jellyfin user',
+  'settings.signOut': 'Sign out',
+
+  // Player
+  'player.unavailable': 'Playback not available',
+  'player.error': 'Playback error: {message}',
+  'player.streamError': 'Streaming error',
+  'player.unsupported': 'This TV cannot play this format',
+  'player.subsUnavailable': 'Subtitles not available',
+  'player.preparingSubs': 'Preparing subtitles…',
+  'player.changingAudio': 'Changing audio track…',
+  'player.watching': 'Now watching',
+  'player.chapter': 'Chapter {n}',
+  'player.chapters': 'Chapters',
+  'player.audioSubs': 'Audio and subtitles',
+  'player.audio': 'Audio',
+  'player.subtitles': 'Subtitles',
+  'player.off': 'Off',
+  'player.track': 'Track {n}',
+  'player.skipIntro': 'Skip intro',
+  'player.skipRecap': 'Skip recap',
+  'player.skipPreview': 'Skip preview',
+  'player.nextEpisode': 'Next episode',
+  'player.hide': 'Hide',
+}
+
+export type Strings = typeof en
+export default en

@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+web/dist/
+webos/app/
+webos/out/
+android/.gradle/
+android/build/
+android/app/build/
+*.apk
+*.ipk
+
+# Local machine settings
+android/local.properties
+.env.local
+.env.*.local
+
+# Design explorations made from a private library (artwork, titles)
+mockups/
+
+# Editors / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+release/

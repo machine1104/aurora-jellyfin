@@ -1,0 +1,222 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { Api } from './api/jellyfin'
+import type { Item, Session } from './api/types'
+import { ensureFocus, focusEl, focusFirst, setNavSound, startNavigation } from './nav/focus'
+import { exitApp, setBackHandler } from './platform'
+import { Ctx, loadAccounts, loadSettings, saveAccounts, saveSettings, sameAccount, type AppCtx, type Route, type Settings } from './store'
+import { Login } from './screens/Login'
+import { Home } from './screens/Home'
+import { Library } from './screens/Library'
+import { Details } from './screens/Details'
+import { Search } from './screens/Search'
+import { SettingsScreen } from './screens/Settings'
+import { Player } from './screens/Player'
+import { ItemMenu } from './components/ItemMenu'
+import { Screensaver } from './components/Screensaver'
+import { Profiles } from './screens/Profiles'
+import { setLanguage, t } from './i18n'
+
+interface Entry { key: number; route: Route; lastFocus?: HTMLElement | null }
+let keySeq = 1
+
+const SAVER_MS = 4 * 60 * 1000
+
+export function App() {
+  const [accounts, setAccountsState] = useState<Session[]>(loadAccounts)
+  // One account: straight in. More than one: "Chi sta guardando?" first.
+  const [session, setSession] = useState<Session | null>(() => (accounts.length === 1 ? accounts[0] : null))
+  const [adding, setAdding] = useState(false)
+  const setAccounts = (a: Session[]) => { saveAccounts(a); setAccountsState(a) }
+
+  if (adding || accounts.length === 0) {
+    return <Login
+      onLogin={(s) => { setAccounts(accounts.filter((a) => !sameAccount(a, s)).concat(s)); setSession(s); setAdding(false) }}
+      onCancel={accounts.length ? () => setAdding(false) : undefined} />
+  }
+  if (!session) return <Profiles accounts={accounts} onPick={setSession} onAdd={() => setAdding(true)} />
+  return <Main key={session.server + session.userId} session={session} accounts={accounts}
+    onLogout={() => { const rest = accounts.filter((a) => !sameAccount(a, session)); setAccounts(rest); setSession(rest.length === 1 ? rest[0] : null) }}
+    onSwitch={() => setSession(null)}
+    onAdd={() => setAdding(true)} />
+}
+
+function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
+  session: Session; accounts: Session[]; onLogout: () => void; onSwitch: () => void; onAdd: () => void
+}) {
+  const api = useMemo(() => new Api(session), [session])
+  const [views, setViews] = useState<Item[]>([])
+  const [stack, setStack] = useState<Entry[]>([{ key: keySeq++, route: { name: 'home' } }])
+  const [settings, setSettingsState] = useState<Settings>(loadSettings)
+  setLanguage(settings.language)
+  const [toastMsg, setToastMsg] = useState<string | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const stackRef = useRef(stack)
+  stackRef.current = stack
+  const exitArmed = useRef(0)
+  const pendingFocus = useRef<HTMLElement | null | undefined>(undefined)
+  const [menuItem, setMenuItem] = useState<Item | null>(null)
+  const [menuConfirm, setMenuConfirm] = useState(false)
+  const [menuInResume, setMenuInResume] = useState(false)
+  const menuRef = useRef<Item | null>(null)
+  menuRef.current = menuItem
+  const menuReturn = useRef<HTMLElement | null>(null)
+
+  // Screensaver after a few idle minutes (never during playback).
+  const [saver, setSaver] = useState(false)
+  const saverRef = useRef(false)
+  saverRef.current = saver
+  useEffect(() => {
+    setNavSound(settings.navSound)
+    if (!settings.screensaver) return
+    let timer = 0
+    const arm = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const top = stackRef.current[stackRef.current.length - 1]
+        if (top.route.name !== 'player') setSaver(true)
+        else arm()
+      }, SAVER_MS)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (saverRef.current) { e.preventDefault(); e.stopImmediatePropagation(); setSaver(false) }
+      arm()
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onKey as any, true)
+    arm()
+    return () => { clearTimeout(timer); window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey as any, true) }
+  }, [settings.screensaver, settings.navSound])
+
+  function openMenu(item: Item, opts: { confirmDelete?: boolean; inResume?: boolean } = {}) {
+    menuReturn.current = document.activeElement as HTMLElement
+    setMenuConfirm(!!opts.confirmDelete)
+    setMenuInResume(!!opts.inResume)
+    setMenuItem(item)
+  }
+  function closeMenu() {
+    setMenuItem(null)
+    const el = menuReturn.current
+    requestAnimationFrame(() => { if (el && el.isConnected) focusEl(el, { instant: true }) })
+  }
+  function onItemChanged(item: Item, deleted?: boolean) {
+    setRefreshKey((k) => k + 1)
+    if (!deleted) return
+    // Leave pages that showed the deleted item.
+    const cur = stackRef.current
+    const keep = cur.filter((e, i) => i === 0 || !(e.route.name === 'details' && e.route.id === item.Id))
+    if (keep.length !== cur.length) {
+      pendingFocus.current = undefined
+      setStack(keep)
+    }
+  }
+
+  useEffect(() => {
+    api.views().then(setViews).catch((e) => {
+      if (e && e.status === 401) onLogout()
+      else toast(t('app.cannotReachServer'))
+    })
+  }, [api])
+
+  const toastTimer = useRef<number | undefined>(undefined)
+  function toast(msg: string) {
+    setToastMsg(msg)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2800)
+  }
+
+  function push(route: Route) {
+    const cur = stackRef.current
+    cur[cur.length - 1].lastFocus = document.activeElement as HTMLElement
+    pendingFocus.current = null
+    setStack([...cur, { key: keySeq++, route }])
+  }
+
+  function replaceBase(route: Route) {
+    pendingFocus.current = undefined
+    setStack([{ key: keySeq++, route }])
+  }
+
+  function back() {
+    if (menuRef.current) { closeMenu(); return }
+    if (document.querySelector('.sidebar-layer')) { window.dispatchEvent(new Event('aurora-close-sidebar')); return }
+    const cur = stackRef.current
+    if (cur.length > 1) {
+      const leaving = cur[cur.length - 1]
+      if (leaving.route.name === 'player') {
+        // Reload once the server has stored where playback stopped (the player reports it as it closes).
+        window.setTimeout(() => {
+          Promise.race([api.pendingStop, new Promise((r) => setTimeout(r, 2500))]).then(() => setRefreshKey((k) => k + 1))
+        }, 80)
+      }
+      const next = cur.slice(0, -1)
+      pendingFocus.current = next[next.length - 1].lastFocus
+      setStack(next)
+      return
+    }
+    if (cur[0].route.name !== 'home') { replaceBase({ name: 'home' }); return }
+    const now = Date.now()
+    if (now - exitArmed.current < 2500) { exitApp(); return }
+    exitArmed.current = now
+    toast(t('app.backAgainToExit'))
+  }
+
+  // Restore or set focus after the visible screen changes.
+  useEffect(() => {
+    const target = pendingFocus.current
+    pendingFocus.current = undefined
+    requestAnimationFrame(() => {
+      if (target && target.isConnected) focusEl(target, { instant: true })
+      else if (target === null || target === undefined) {
+        const screens = document.querySelectorAll('.screen')
+        const top = screens[screens.length - 1]
+        if (top) focusFirst(top)
+      }
+    })
+  }, [stack])
+
+  useEffect(() => {
+    startNavigation(() => window.__aurora!.back())
+    setBackHandler(() => { back(); return true })
+    const id = window.setInterval(ensureFocus, 200)
+    return () => clearInterval(id)
+  }, [])
+
+  const ctx: AppCtx = {
+    api, session, views, settings,
+    setSettings: (s) => { saveSettings(s); setSettingsState(s) },
+    push, replaceBase, back,
+    logout: () => { api.logout(); onLogout() },
+    switchProfile: onSwitch,
+    addProfile: onAdd,
+    accountCount: accounts.length,
+    toast,
+    refreshKey,
+    bumpRefresh: () => setRefreshKey((k) => k + 1),
+    baseRoute: stack[0].route,
+    openMenu,
+  }
+
+  return (
+    <Ctx.Provider value={ctx}>
+      {stack.map((e, i) => (
+        <div key={e.key} class="screen" style={{ display: i === stack.length - 1 ? 'block' : 'none' }}>
+          {renderRoute(e.route, i === stack.length - 1)}
+        </div>
+      ))}
+      {menuItem ? <ItemMenu item={menuItem} startConfirm={menuConfirm} inResume={menuInResume} onClose={closeMenu} onChanged={onItemChanged} /> : null}
+      {saver ? <Screensaver /> : null}
+      <div class={'toast' + (toastMsg ? ' show' : '')}>{toastMsg}</div>
+    </Ctx.Provider>
+  )
+}
+
+function renderRoute(r: Route, active: boolean) {
+  switch (r.name) {
+    case 'home': return <Home active={active} />
+    case 'library': return <Library view={r.view} active={active} />
+    case 'search': return <Search />
+    case 'settings': return <SettingsScreen />
+    case 'details': return <Details id={r.id} active={active} />
+    case 'player': return <Player id={r.id} startMs={r.startMs} fromStart={r.fromStart} />
+  }
+}

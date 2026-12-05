@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 320x180 TV banner: aurora gradient with the app mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="180dp"
+    android:viewportWidth="320" android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="320" android:endY="180"
+                android:startColor="#FF1B1035" android:centerColor="#FF14213D" android:endColor="#FF04293A" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,120 C80,60 160,150 320,70 L320,180 L0,180 Z" android:fillAlpha="0.55">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="320" android:endY="0"
+                android:startColor="#FF8E7CFF" android:endColor="#FF3FC6FF" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M160,38 L196,122 L182,122 L173,100 L147,100 L138,122 L124,122 Z M152,88 L168,88 L160,68 Z" />
+</vector>
