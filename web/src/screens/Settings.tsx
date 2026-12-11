@@ -2,7 +2,7 @@ import { APP_VERSION } from '../api/jellyfin'
 import { TopBar } from '../components/TopBar'
 import { isAndroid, isWebOS } from '../platform'
 import { useApp } from '../store'
-import { LANGUAGES, t } from '../i18n'
+import { LANGUAGES, locale, t } from '../i18n'
 
 const BITRATES = [
   { v: 0, label: '' },   // "automatic": the text comes from the language file
@@ -12,10 +12,18 @@ const BITRATES = [
   { v: 3_000_000, label: '3 Mbps' },
 ]
 
+/** Subtitle delay steps (ms), in the order OK cycles through them. */
+const SUB_DELAYS = [0, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, -500, -250]
+
 export function SettingsScreen() {
   const { session, settings, setSettings, logout, switchProfile, addProfile, accountCount } = useApp()
   const bi = Math.max(0, BITRATES.findIndex((b) => b.v === settings.maxBitrate))
   const li = Math.max(0, LANGUAGES.findIndex((l) => l.code === settings.language))
+  const di = Math.max(0, SUB_DELAYS.indexOf(settings.subtitleDelayMs))
+  const delayLabel = (ms: number) => {
+    const s = (Math.abs(ms) / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+    return ms === 0 ? t('settings.subDelayNone') : t(ms > 0 ? 'settings.subDelayLater' : 'settings.subDelayEarlier', { s })
+  }
   const yesNo = (on: boolean) => (on ? t('app.yes') : t('app.no'))
 
   return (
@@ -45,6 +53,12 @@ export function SettingsScreen() {
               onClick={() => setSettings({ ...settings, subtitlesByDefault: !settings.subtitlesByDefault })}>
               <span>{t('settings.autoSubs')}</span><span class="value">{settings.subtitlesByDefault ? t('app.yes') : t('settings.autoSubsOnlyDefault')}</span>
             </button>
+            {!isAndroid ? (
+              <button data-nav class="setting" data-row
+                onClick={() => setSettings({ ...settings, subtitleDelayMs: SUB_DELAYS[(di + 1) % SUB_DELAYS.length] })}>
+                <span>{t('settings.subDelay')}</span><span class="value">{delayLabel(settings.subtitleDelayMs)}</span>
+              </button>
+            ) : null}
             <button data-nav class="setting" data-row
               onClick={() => setSettings({ ...settings, autoplayNext: !settings.autoplayNext })}>
               <span>{t('settings.autoplay')}</span><span class="value">{yesNo(settings.autoplayNext)}</span>

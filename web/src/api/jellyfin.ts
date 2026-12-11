@@ -393,3 +393,8 @@ export function videoBadges(it: Item): string[] {
   if (streams.some((s) => s.Type === 'Subtitle')) out.push('CC')
   return out
 }
+
+/** Descriptions from metadata providers can carry HTML (<br>, <i>…): show them as plain text. */
+export function plainText(s?: string | null): string {
+  return (s || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s{2,}/g, ' ').trim()
+}

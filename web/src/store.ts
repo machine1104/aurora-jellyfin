@@ -18,9 +18,10 @@ export interface Settings {
   autoplayNext: boolean
   navSound: boolean
   screensaver: boolean
+  subtitleDelayMs: number     // shows subtitles later (+) or earlier (−) in the TV's own player (LG)
 }
 
-export const defaultSettings: Settings = { language: 'en', maxBitrate: 0, subtitlesByDefault: false, autoplayNext: true, navSound: false, screensaver: true }
+export const defaultSettings: Settings = { language: 'en', maxBitrate: 0, subtitlesByDefault: false, autoplayNext: true, navSound: false, screensaver: true, subtitleDelayMs: 0 }
 
 export interface AppCtx {
   api: Api
