@@ -139,6 +139,8 @@ function WebPlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
   const [p, setP] = useState<Prepared | null>(null)
   const prepRef = useRef<Prepared | null>(null)
   const [pos, setPos] = useState(0)
+  /** Settings → Subtitle timing: positive shows them later. */
+  const subDelay = settings.subtitleDelayMs || 0
   const [dur, setDur] = useState(0)
   const [paused, setPaused] = useState(false)
   const [buffering, setBuffering] = useState(true)
@@ -582,7 +584,7 @@ function WebPlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
 
   const item = p?.item
   const title = item ? (item.Type === 'Episode' ? item.SeriesName : item.Name) : ''
-  const cue = cues.length ? cues.find((c) => pos >= c.start && pos <= c.end) : undefined
+  const cue = cues.length ? cues.find((c) => pos - subDelay >= c.start && pos - subDelay <= c.end) : undefined
   const shown = scrubMs ?? pos
   const pct = dur ? Math.min(100, (shown / dur) * 100) : 0
   const trick = p ? trickplay(api, p) : null

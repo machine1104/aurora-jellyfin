@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
-  backdropUrl, endsAtLabel, episodeLabel, formatRuntime, logoUrl, remainingLabel, TICKS_PER_MS, videoBadges,
+  backdropUrl, endsAtLabel, episodeLabel, formatRuntime, logoUrl, plainText, remainingLabel, TICKS_PER_MS, videoBadges,
 } from '../api/jellyfin'
 import type { Item, PersonInfo } from '../api/types'
 import { Card } from '../components/Card'
@@ -140,7 +140,7 @@ export function Details({ id, active }: { id: string; active: boolean }) {
               {item.CommunityRating ? <span>★ {item.CommunityRating.toFixed(1)}</span> : null}
               {badges.map((b) => <span class="badge">{b}</span>)}
             </div>
-            {item.Overview || art.Overview ? <p class="details-overview">{item.Overview || art.Overview}</p> : null}
+            {item.Overview || art.Overview ? <p class="details-overview">{plainText(item.Overview || art.Overview)}</p> : null}
 
             <div class="actions" data-nav-group>
               {playTarget ? (
@@ -183,7 +183,8 @@ export function Details({ id, active }: { id: string; active: boolean }) {
         {seasons.length > 0 && (item.Type === 'Series' || item.Type === 'Season' || item.Type === 'Episode') ? (
           <section class="shelf" data-row>
             <div class="season-tabs" data-scroll="x" data-nav-group>
-              {seasons.map((s) => (
+              {/* A single season is only a title: ▼ goes straight from the buttons to the episodes. */}
+              {seasons.length === 1 ? <span class="season-tab on single">{seasons[0].Name}</span> : seasons.map((s) => (
                 <button data-nav class={'season-tab' + (s.Id === season ? ' on' : '')} onClick={() => setSeason(s.Id)}
                   onFocus={() => setSeason(s.Id)}>{s.Name}</button>
               ))}
@@ -193,7 +194,7 @@ export function Details({ id, active }: { id: string; active: boolean }) {
                 <div class="episode-wrap" key={e.Id}>
                   <Card item={e} variant="episode"
                     onClick={(x) => push({ name: 'player', id: x.Id, startMs: (x.UserData?.PlaybackPositionTicks || 0) / TICKS_PER_MS })} />
-                  <p class="episode-overview">{e.Overview}</p>
+                  <p class="episode-overview">{plainText(e.Overview)}</p>
                 </div>
               ))}
             </div>

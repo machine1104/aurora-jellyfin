@@ -65,6 +65,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
   const [saver, setSaver] = useState(false)
   const saverRef = useRef(false)
   saverRef.current = saver
+  const rearmSaver = useRef<() => void>(() => {})
   useEffect(() => {
     setNavSound(settings.navSound)
     if (!settings.screensaver) return
@@ -81,11 +82,23 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
       if (saverRef.current) { e.preventDefault(); e.stopImmediatePropagation(); setSaver(false) }
       arm()
     }
+    // Coming back from the Android player (or the TV waking up) counts as activity: the WebView's timers were
+    // frozen meanwhile and would otherwise fire at once.
+    const onVisible = () => { if (!document.hidden) arm() }
+    rearmSaver.current = arm
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('keyup', onKey as any, true)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
     arm()
-    return () => { clearTimeout(timer); window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey as any, true) }
+    return () => {
+      clearTimeout(timer); rearmSaver.current = () => {}
+      window.removeEventListener('keydown', onKey, true); window.removeEventListener('keyup', onKey as any, true)
+      document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible)
+    }
   }, [settings.screensaver, settings.navSound])
+  // Every change of screen (leaving the player included) restarts the count.
+  useEffect(() => { setSaver(false); rearmSaver.current() }, [stack])
 
   function openMenu(item: Item, opts: { confirmDelete?: boolean; inResume?: boolean } = {}) {
     menuReturn.current = document.activeElement as HTMLElement

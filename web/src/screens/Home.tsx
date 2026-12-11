@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { backdropUrl, formatRuntime, logoUrl, TICKS_PER_MS, videoBadges } from '../api/jellyfin'
+import { backdropUrl, formatRuntime, logoUrl, plainText, TICKS_PER_MS, videoBadges } from '../api/jellyfin'
 import type { Item } from '../api/types'
 import { Icon } from '../components/Icon'
 import { Backdrop, Shelf } from '../components/Shelf'
@@ -53,7 +53,7 @@ export function Home({ active }: { active: boolean }) {
         { title: t('home.continue'), items: resume.concat(next), variant: 'resume' as const, resume: true },
         ...libs.map((v, i) => ({ title: v.CollectionType === 'movies' ? t('home.moviesAdded', { library: v.Name }) : t('home.newEpisodes', { library: v.Name }), items: latest[i], variant: 'landscape' as const })),
       ].filter((x) => x.items.length)
-      setRows(r)
+      if (r.length || !rows) setRows(r)
       // Featured: the newest titles that have both artwork and a title logo.
       const pool = latest.reduce((a, b) => a.concat(b), [] as Item[])
         .filter((x) => x.BackdropImageTags?.length && x.ImageTags?.Logo && !x.UserData?.Played)
@@ -62,7 +62,9 @@ export function Home({ active }: { active: boolean }) {
         const cand = latest[li].filter((x) => pool.includes(x))[i]
         if (cand && mixed.length < 6) mixed.push(cand)
       })
-      setFeatured(mixed.length ? mixed : pool.slice(0, 6))
+      // A failed or empty reload (e.g. the network still waking up after playback) keeps the titles already shown.
+      const nextFeatured = mixed.length ? mixed : pool.slice(0, 6)
+      if (nextFeatured.length) setFeatured(nextFeatured)
     })
     return () => { cancelled = true }
   }, [views, refreshKey])
@@ -117,7 +119,8 @@ export function Home({ active }: { active: boolean }) {
     <div class={'page home' + (inRows ? ' in-rows' : '')} ref={root}
       onFocusCapture={onFocusIn} {...{ ontvedge: onEdge }}>
       {active ? <Backdrop src={bgItem ? backdropUrl(api, bgItem) : undefined} dim={inRows ? 0.72 : 0} kenburns /> : null}
-      <div class="topbar-float"><TopBar /></div>
+      {/* While the home is loading the menu button isn't picked by itself: the first selection goes to the carousel. */}
+      <div class="topbar-float" {...(!featured.length && !rows ? { 'data-no-autofocus': '' } : {})}><TopBar /></div>
       <div class="scroller" data-scroll="y" data-scroll-offset="6">
         <section class="hero" data-row data-row-top>
           {hero ? (
@@ -130,7 +133,7 @@ export function Home({ active }: { active: boolean }) {
                 {hero.OfficialRating ? <span class="rating">{hero.OfficialRating}</span> : null}
                 {videoBadges(hero).filter((b) => b !== 'CC').map((b) => <span class="badge">{b}</span>)}
               </div>
-              {hero.Overview ? <p class="hero-overview">{hero.Overview}</p> : null}
+              {hero.Overview ? <p class="hero-overview">{plainText(hero.Overview)}</p> : null}
               <div class="actions" data-nav-group>
                 {hero.Type === 'Movie' ? (
                   <button data-nav class="pill-btn primary" {...{ ontvlongpress: (e: Event) => { e.preventDefault(); openMenu(hero) } }} onClick={() => push({ name: 'player', id: hero.Id, startMs: pos / TICKS_PER_MS })}>
