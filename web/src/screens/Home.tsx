@@ -54,6 +54,8 @@ export function Home({ active }: { active: boolean }) {
         ...libs.map((v, i) => ({ title: v.CollectionType === 'movies' ? t('home.moviesAdded', { library: v.Name }) : t('home.newEpisodes', { library: v.Name }), items: latest[i], variant: 'landscape' as const })),
       ].filter((x) => x.items.length)
       if (r.length || !rows) setRows(r)
+      // The artwork behind the rows can't stay that of a title that is gone (deleted).
+      setFocusedItem((f) => (f && r.some((x) => x.items.some((i) => i.Id === f.Id)) ? f : null))
       // Featured: the newest titles that have both artwork and a title logo.
       const pool = latest.reduce((a, b) => a.concat(b), [] as Item[])
         .filter((x) => x.BackdropImageTags?.length && x.ImageTags?.Logo && !x.UserData?.Played)

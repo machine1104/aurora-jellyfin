@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Api } from './api/jellyfin'
 import type { Item, Session } from './api/types'
-import { ensureFocus, focusEl, focusFirst, setNavSound, startNavigation } from './nav/focus'
+import { ensureFocus, focusEl, focusFirst, focusSpot, setNavSound, spotOf, startNavigation, type Spot } from './nav/focus'
 import { exitApp, setBackHandler } from './platform'
 import { Ctx, loadAccounts, loadSettings, saveAccounts, saveSettings, sameAccount, type AppCtx, type Route, type Settings } from './store'
 import { Login } from './screens/Login'
@@ -16,7 +16,7 @@ import { Screensaver } from './components/Screensaver'
 import { Profiles } from './screens/Profiles'
 import { setLanguage, t } from './i18n'
 
-interface Entry { key: number; route: Route; lastFocus?: HTMLElement | null }
+interface Entry { key: number; route: Route; lastFocus?: Spot | null }
 let keySeq = 1
 
 const SAVER_MS = 4 * 60 * 1000
@@ -53,7 +53,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
   const stackRef = useRef(stack)
   stackRef.current = stack
   const exitArmed = useRef(0)
-  const pendingFocus = useRef<HTMLElement | null | undefined>(undefined)
+  const pendingFocus = useRef<Spot | null | undefined>(undefined)
   const [menuItem, setMenuItem] = useState<Item | null>(null)
   const [menuConfirm, setMenuConfirm] = useState(false)
   const [menuInResume, setMenuInResume] = useState(false)
@@ -118,7 +118,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
     const cur = stackRef.current
     const keep = cur.filter((e, i) => i === 0 || !(e.route.name === 'details' && e.route.id === item.Id))
     if (keep.length !== cur.length) {
-      pendingFocus.current = undefined
+      pendingFocus.current = keep[keep.length - 1].lastFocus
       setStack(keep)
     }
   }
@@ -139,7 +139,10 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
 
   function push(route: Route) {
     const cur = stackRef.current
-    cur[cur.length - 1].lastFocus = document.activeElement as HTMLElement
+    // From the context menu, the place to come back to is the card it was opened on.
+    const a = document.activeElement as HTMLElement | null
+    const from = a && a.closest('.menu-layer') ? menuReturn.current : a
+    cur[cur.length - 1].lastFocus = from && from !== document.body ? spotOf(from) : null
     pendingFocus.current = null
     setStack([...cur, { key: keySeq++, route }])
   }
@@ -173,18 +176,15 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
     toast(t('app.backAgainToExit'))
   }
 
-  // Restore or set focus after the visible screen changes.
-  useEffect(() => {
+  // Restore or set focus as soon as the visible screen changes. At once, not a frame later: meanwhile ensureFocus
+  // could pick the menu button and send the page to the top.
+  useLayoutEffect(() => {
     const target = pendingFocus.current
     pendingFocus.current = undefined
-    requestAnimationFrame(() => {
-      if (target && target.isConnected) focusEl(target, { instant: true })
-      else if (target === null || target === undefined) {
-        const screens = document.querySelectorAll('.screen')
-        const top = screens[screens.length - 1]
-        if (top) focusFirst(top)
-      }
-    })
+    if (target && focusSpot(target)) return
+    const screens = document.querySelectorAll('.screen')
+    const top = screens[screens.length - 1]
+    if (top) focusFirst(top)
   }, [stack])
 
   useEffect(() => {

@@ -65,7 +65,7 @@ fs.writeFileSync(path.join(out, 'largeIcon.png'), icon(130, true));
 /* ---------- appinfo.json ---------- */
 const appinfo = {
   id: 'tv.aurora.app',
-  version: '1.0.2',
+  version: '1.0.3',
   vendor: 'Aurora',
   type: 'web',
   main: 'index.html',

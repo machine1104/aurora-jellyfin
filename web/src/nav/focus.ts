@@ -88,20 +88,32 @@ export function focusFirst(root?: ParentNode) {
  * Where focus was last seen, so that when that card disappears (removed, deleted) focus goes to its
  * neighbour in the same row, or to the row that took its place if the row is gone.
  */
-let spot: { el: HTMLElement; group: Element | null; index: number; scroller: Element | null; rowIndex: number } | null = null
+export interface Spot { el: HTMLElement; group: Element | null; index: number; scroller: Element | null; rowIndex: number }
+let spot: Spot | null = null
 const navsIn = (root: ParentNode): HTMLElement[] => Array.prototype.slice.call(root.querySelectorAll('[data-nav]'))
   .filter((e: HTMLElement) => !e.hasAttribute('disabled') && e.offsetParent !== null && !e.closest('[data-no-autofocus]'))
 function rememberSpot(el: HTMLElement) {
   if (el.closest('[data-nav-layer]')) return   // menus close: what counts is the card underneath
+  spot = spotOf(el)
+}
+/** Where an element is now, to come back to it (or to what took its place) later. */
+export function spotOf(el: HTMLElement): Spot {
   const group = el.closest('[data-nav-group]')
   const row = el.closest('[data-row]')
   const scroller = row ? row.closest('[data-scroll="y"]') : null
-  spot = {
+  return {
     el, group, index: group ? navsIn(group).indexOf(el) : 0, scroller,
     rowIndex: scroller ? Array.prototype.indexOf.call(scroller.querySelectorAll('[data-row]'), row) : -1,
   }
 }
-function neighbour(): HTMLElement | undefined {
+/** Focus a remembered place again: the same element, or its neighbour if it is gone. False if nothing is left there. */
+export function focusSpot(s: Spot): boolean {
+  const el = s.el.isConnected ? s.el : neighbour(s)
+  if (!el) return false
+  focusEl(el, { instant: true })
+  return document.activeElement === el
+}
+function neighbour(spot: Spot | null): HTMLElement | undefined {
   if (!spot || spot.el.isConnected) return undefined
   const here = layer() as Node
   if (spot.group && spot.group.isConnected && here.contains(spot.group)) {
@@ -123,7 +135,7 @@ export function ensureFocus() {
   const a = document.activeElement as HTMLElement | null
   const inLayer = a && a !== document.body && (layer() as Node).contains(a) && a.hasAttribute('data-nav')
   if (inLayer) { rememberSpot(a!); return }
-  const next = neighbour()
+  const next = neighbour(spot)
   if (next) focusEl(next, { instant: true })
   else focusFirst()
 }
@@ -176,9 +188,10 @@ function animateScroll(el: Element, prop: 'scrollLeft' | 'scrollTop', to: number
   // unreachable target would restart a pointless animation at every key press.
   const max = prop === 'scrollTop' ? node.scrollHeight - node.clientHeight : node.scrollWidth - node.clientWidth
   to = Math.max(0, Math.min(to, max))
-  if (instant || Math.abs(to - from) < 1) { node[prop] = to; return }
+  // Stop the scroll in progress first, also when jumping: left running, it would carry the page away from here.
   const prev = (node as any).__anim
   if (prev) cancelAnimationFrame(prev)
+  if (instant || Math.abs(to - from) < 1) { node[prop] = to; return }
   const start = performance.now(), dur = 320
   const step = (t: number) => {
     // The first frame's timestamp can be slightly older than `start`: never go backwards.
