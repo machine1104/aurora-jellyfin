@@ -4,7 +4,7 @@ import type { Item } from '../api/types'
 import { Icon } from '../components/Icon'
 import { Backdrop, Shelf } from '../components/Shelf'
 import { TopBar } from '../components/TopBar'
-import { focusEl, isPointerFocus, reveal } from '../nav/focus'
+import { focusEl, isPointerFocus, isTouch, reveal } from '../nav/focus'
 import { useApp } from '../store'
 import { t } from '../i18n'
 
@@ -87,7 +87,7 @@ export function Home({ active }: { active: boolean }) {
   }, [featured.length])
 
   function onFocusIn(e: FocusEvent) {
-    if (isPointerFocus()) return   // pointing doesn't switch the page between hero and shelves
+    if (isPointerFocus() || isTouch()) return   // pointing doesn't switch the page between hero and shelves
     const t = e.target as HTMLElement
     if (t.closest('.sidebar-layer')) return   // the sidebar opens over the page as it is
     setInRows(!!t.closest('.shelf'))
@@ -108,6 +108,20 @@ export function Home({ active }: { active: boolean }) {
     if (dir === 'left') setSlide((s) => (s - 1 + featured.length) % featured.length)
   }
 
+  // Finger: swiping the carousel changes title; scrolling the page decides whether we are in the rows.
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  function onSwipeEnd(e: TouchEvent) {
+    const s = swipe.current, p = e.changedTouches[0]
+    swipe.current = null
+    if (!s || featured.length < 2 || Math.abs(p.clientX - s.x) < 60 || Math.abs(p.clientX - s.x) < Math.abs(p.clientY - s.y) * 1.5) return
+    const step = p.clientX < s.x ? 1 : -1
+    setSlide((n) => (n + step + featured.length) % featured.length)
+  }
+  function onScroll(e: Event) {
+    const s = e.currentTarget as HTMLElement
+    if (isTouch()) setInRows(s.scrollTop > s.clientHeight * 0.3)
+  }
+
   function openResume(it: Item) {
     push({ name: 'player', id: it.Id, startMs: (it.UserData?.PlaybackPositionTicks || 0) / TICKS_PER_MS })
   }
@@ -123,8 +137,9 @@ export function Home({ active }: { active: boolean }) {
       {active ? <Backdrop src={bgItem ? backdropUrl(api, bgItem) : undefined} dim={inRows ? 0.72 : 0} kenburns /> : null}
       {/* While the home is loading the menu button isn't picked by itself: the first selection goes to the carousel. */}
       <div class="topbar-float" {...(!featured.length && !rows ? { 'data-no-autofocus': '' } : {})}><TopBar /></div>
-      <div class="scroller" data-scroll="y" data-scroll-offset="6">
-        <section class="hero" data-row data-row-top>
+      <div class="scroller" data-scroll="y" data-scroll-offset="6" onScroll={onScroll}>
+        <section class="hero" data-row data-row-top
+          onTouchStart={(e) => { swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }} onTouchEnd={onSwipeEnd}>
           {hero ? (
             <div class="hero-info" key={hero.Id}>
               {heroLogo ? <img class="hero-logo" src={heroLogo} alt={hero.Name} /> : <h1 class="hero-title">{hero.Name}</h1>}
@@ -161,7 +176,11 @@ export function Home({ active }: { active: boolean }) {
             </div>
           ) : null}
           {rows && rows.length ? (
-            <button class="scroll-hint" aria-label={rows[0].title} onClick={() => focusEl(root.current?.querySelector('.shelf [data-nav]') as HTMLElement)}>
+            <button class="scroll-hint" aria-label={rows[0].title} onClick={() => {
+              const first = root.current?.querySelector('.shelf [data-nav]') as HTMLElement
+              focusEl(first)
+              if (isTouch() && first) reveal(first, false, 'xy', true)
+            }}>
               <Icon name="chevronDown" />
             </button>
           ) : null}

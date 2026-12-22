@@ -10,6 +10,18 @@ export interface NativeBridge {
   /** Starts UDP discovery; answers via window.__aurora.onNative('servers', json) */
   discover(): void
   exit(): void
+  /** False on tablets and phones. Missing in older versions of the shell (TV only). */
+  isTv?(): boolean
+
+  /* Downloads (tablets and phones only) */
+  /** Files to keep on the device: JSON of offline.ts DownloadRequest */
+  download(json: string): void
+  /** Every download with its state: JSON array */
+  downloads(): string
+  downloadAction(key: string, action: 'pause' | 'resume' | 'remove'): void
+  /** JSON: { free: bytes } */
+  storage(): string
+  setWifiOnly(on: boolean): void
 }
 
 export interface NativePlayRequest {
@@ -37,6 +49,8 @@ export interface NativePlayRequest {
   /** Language of the interface (en, it, …) and the texts the native player shows. */
   lang?: string
   labels?: Record<string, string>
+  /** The files are in the app's downloads. */
+  local?: boolean
   /** Start without showing the controls (next episode). */
   quiet?: boolean
   /** Chapters (name, start in ms): bar segments and the chapter strip */
@@ -57,6 +71,8 @@ declare global {
 
 export const native: NativeBridge | undefined = window.AuroraNative
 export const isAndroid = !!native
+/** Android tablet or phone: touch first, can keep titles on the device. */
+export const isHandheld = !!native && typeof native.isTv === 'function' && !native.isTv()
 export const isWebOS = /Web0S|webOS/i.test(navigator.userAgent)
 
 type Listener = (data: any) => void

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { episodeLabel, posterUrl, TICKS_PER_MS } from '../api/jellyfin'
 import type { Item } from '../api/types'
 import { focusFirst } from '../nav/focus'
+import { canDownload, findDownload } from '../offline'
 import { useApp } from '../store'
 import { Icon } from './Icon'
 import { t } from '../i18n'
@@ -18,7 +19,7 @@ interface Props {
 
 /** tvOS-style context menu, opened by holding OK on any card or by the "…" button. */
 export function ItemMenu({ item, startConfirm, inResume, onClose, onChanged }: Props) {
-  const { api, push, toast } = useApp()
+  const { api, push, toast, session, openDownload } = useApp()
   const [confirmDelete, setConfirmDelete] = useState(!!startConfirm)
   const [busy, setBusy] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -65,7 +66,7 @@ export function ItemMenu({ item, startConfirm, inResume, onClose, onChanged }: P
 
   return (
     <div class="menu-layer" data-nav-layer>
-      <div class="menu-scrim" />
+      <div class="menu-scrim" onClick={onClose} />
       <div class="menu" ref={root}>
         <div class="menu-head">
           {poster ? <img src={poster} alt="" /> : null}
@@ -117,6 +118,11 @@ export function ItemMenu({ item, startConfirm, inResume, onClose, onChanged }: P
                 fav ? t('action.removedFavorite') : t('action.addedFavorite'))}>
               <Icon name={fav ? 'heart' : 'heartOutline'} /> {fav ? t('action.removeFavorite') : t('action.addFavorite')}
             </button>
+            {canDownload && playable && item.CanDownload !== false ? (
+              findDownload(session, item.Id)
+                ? <button data-nav class="menu-item" onClick={go(() => push({ name: 'downloads' }))}><Icon name="download" /> {t('dl.open')}</button>
+                : <button data-nav class="menu-item" onClick={go(() => openDownload([item], title))}><Icon name="download" /> {t('dl.download')}</button>
+            ) : null}
             {item.CanDelete ? (
               <button data-nav class="menu-item danger" onClick={() => setConfirmDelete(true)}>
                 <Icon name="trash" /> {t('menu.deleteEllipsis')}

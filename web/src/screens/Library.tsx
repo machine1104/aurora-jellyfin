@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { backdropUrl } from '../api/jellyfin'
 import type { Item } from '../api/types'
 import { Card } from '../components/Card'
+import { isTouch } from '../nav/focus'
 import { Backdrop } from '../components/Shelf'
 import { TopBar } from '../components/TopBar'
 import { useApp } from '../store'
@@ -59,10 +60,16 @@ export function Library({ view, active }: { view: Item; active: boolean }) {
     if (total !== null && items.length < total && index > items.length - 18) load(items.length)
   }
 
+  // With a finger nothing is focused while scrolling: load more when the end gets close.
+  function onScroll(e: Event) {
+    const s = e.currentTarget as HTMLElement
+    if (isTouch() && total !== null && items.length < total && s.scrollTop + s.clientHeight * 2.5 > s.scrollHeight) load(items.length)
+  }
+
   return (
     <div class="page library">
       {active ? <Backdrop src={focused ? backdropUrl(api, focused) : undefined} dim={0.7} /> : null}
-      <div class="scroller" data-scroll="y" data-scroll-offset="16">
+      <div class="scroller" data-scroll="y" data-scroll-offset="16" onScroll={onScroll}>
         <div data-row data-row-top>
           <TopBar />
           <div class="lib-head">

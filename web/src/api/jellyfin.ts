@@ -3,12 +3,12 @@ import { deviceId, deviceName } from '../platform'
 import { t } from '../i18n'
 
 export const APP_NAME = 'Aurora'
-export const APP_VERSION = '1.0.3'
+export const APP_VERSION = '1.1.0'
 export const TICKS_PER_MS = 10000
 
 const FIELDS = [
   'Overview', 'PrimaryImageAspectRatio', 'Genres', 'Taglines', 'MediaStreams',
-  'ParentId', 'OfficialRating', 'CommunityRating', 'CriticRating', 'ChildCount', 'CanDelete',
+  'ParentId', 'OfficialRating', 'CommunityRating', 'CriticRating', 'ChildCount', 'CanDelete', 'CanDownload',
 ].join(',')
 
 /** What identifies a track across the episodes of a series: the order of the tracks can change, so not its number. */
@@ -172,8 +172,9 @@ export class Api {
       : this.del(`/UserFavoriteItems/${id}`, { userId: this.s.userId })
   }
 
-  setPlayed(id: string, played: boolean) {
-    return played ? this.post(`/UserPlayedItems/${id}`, undefined, { userId: this.s.userId })
+  /** `at`: when it was watched, if not now (played without the server). */
+  setPlayed(id: string, played: boolean, at?: string) {
+    return played ? this.post(`/UserPlayedItems/${id}`, undefined, { userId: this.s.userId, datePlayed: at })
       : this.del(`/UserPlayedItems/${id}`, { userId: this.s.userId })
   }
 
@@ -238,6 +239,11 @@ export class Api {
     return this.post(`/UserItems/${id}/UserData`, { PlaybackPositionTicks: 0 }, { userId: this.s.userId })
   }
 
+  /** Store a resume point reached without the server. */
+  setPosition(id: string, ticks: number, at: string) {
+    return this.post(`/UserItems/${id}/UserData`, { PlaybackPositionTicks: ticks, LastPlayedDate: at }, { userId: this.s.userId })
+  }
+
   segments(id: string) {
     return this.get<{ Items: MediaSegment[] }>(`/MediaSegments/${id}`).then((r) => r.Items || []).catch(() => [] as MediaSegment[])
   }
@@ -258,11 +264,53 @@ export class Api {
     })
   }
 
-  reportStart(body: Record<string, unknown>) { return this.post('/Sessions/Playing', body).catch(() => undefined) }
-  reportProgress(body: Record<string, unknown>) { return this.post('/Sessions/Playing/Progress', body).catch(() => undefined) }
+  /*
+   * Playback reports go one at a time and the last word is always the stop: when a progress report and the stop
+   * reach Jellyfin together, it sometimes keeps the older position (about 1 in 20) and the title resumes too early.
+   */
+  private inFlight: Promise<unknown> | null = null
+  private waiting: Record<string, unknown> | null = null
+  private stops = 0
+  private send(path: string, body: Record<string, unknown>) {
+    const sent: Promise<unknown> = this.post(path, body).catch(() => undefined).then(() => {
+      if (this.inFlight !== sent) return
+      this.inFlight = null
+      const next = this.waiting
+      this.waiting = null
+      if (next) this.send('/Sessions/Playing/Progress', next)
+    })
+    this.inFlight = sent
+  }
+  reportStart(body: Record<string, unknown>) {
+    this.waiting = null
+    const stops = this.stops
+    // After the previous title's stop, unless this one was closed meanwhile.
+    Promise.race([this.pendingStop, new Promise((r) => setTimeout(r, 2000))]).then(() => { if (stops === this.stops) this.send('/Sessions/Playing', body) })
+  }
+  /** While one is on its way only the newest of the others is kept. */
+  reportProgress(body: Record<string, unknown>) {
+    if (this.inFlight) this.waiting = body
+    else this.send('/Sessions/Playing/Progress', body)
+  }
   /** The last "stopped" report still on its way: pages reload only after the server has saved the position. */
   pendingStop: Promise<unknown> = Promise.resolve()
-  reportStop(body: Record<string, unknown>) { return (this.pendingStop = this.post('/Sessions/Playing/Stopped', body).catch(() => undefined)) }
+  /** False if the server did not get it. */
+  reportStop(body: Record<string, unknown>): Promise<boolean> {
+    this.stops++
+    this.waiting = null
+    const before = this.inFlight
+    this.inFlight = null
+    const post = () => this.post('/Sessions/Playing/Stopped', body).then(() => true, () => false)
+    let settled = !before
+    if (before) before.then(() => { settled = true })
+    const sent = Promise.race([before, new Promise((r) => setTimeout(r, 1500))]).then(() => {
+      // The earlier report is stuck: it could still arrive after this one, so repeat the stop once it has.
+      if (!settled) before!.then(post)
+      return post()
+    })
+    this.pendingStop = sent
+    return sent
+  }
   stopEncoding(playSessionId: string) {
     return this.del('/Videos/ActiveEncodings', { deviceId: deviceId(), playSessionId }).catch(() => undefined)
   }

@@ -1,6 +1,7 @@
 import { APP_VERSION } from '../api/jellyfin'
 import { TopBar } from '../components/TopBar'
-import { isAndroid, isWebOS } from '../platform'
+import { isAndroid, isHandheld, isWebOS } from '../platform'
+import { canDownload } from '../offline'
 import { useApp } from '../store'
 import { LANGUAGES, locale, t } from '../i18n'
 
@@ -63,14 +64,20 @@ export function SettingsScreen() {
               onClick={() => setSettings({ ...settings, autoplayNext: !settings.autoplayNext })}>
               <span>{t('settings.autoplay')}</span><span class="value">{yesNo(settings.autoplayNext)}</span>
             </button>
-            <button data-nav class="setting" data-row
+            {canDownload ? (
+              <button data-nav class="setting" data-row
+                onClick={() => setSettings({ ...settings, downloadWifiOnly: !settings.downloadWifiOnly })}>
+                <span>{t('settings.wifiOnly')}</span><span class="value">{yesNo(settings.downloadWifiOnly)}</span>
+              </button>
+            ) : null}
+            {!isHandheld ? <button data-nav class="setting" data-row
               onClick={() => setSettings({ ...settings, navSound: !settings.navSound })}>
               <span>{t('settings.navSound')}</span><span class="value">{yesNo(settings.navSound)}</span>
-            </button>
-            <button data-nav class="setting" data-row
+            </button> : null}
+            {!isHandheld ? <button data-nav class="setting" data-row
               onClick={() => setSettings({ ...settings, screensaver: !settings.screensaver })}>
               <span>{t('settings.screensaver')}</span><span class="value">{settings.screensaver ? t('settings.after4min') : t('app.no')}</span>
-            </button>
+            </button> : null}
             {accountCount > 1 ? (
               <button data-nav class="setting" data-row onClick={switchProfile}>
                 <span>{t('settings.switchProfile')}</span><span class="value">{t('settings.profiles', { n: accountCount })}</span>
@@ -84,7 +91,7 @@ export function SettingsScreen() {
             </button>
           </div>
           <p class="dim small about">
-            Aurora {APP_VERSION} · {isAndroid ? 'Android TV' : isWebOS ? 'LG webOS' : 'Browser'}
+            Aurora {APP_VERSION} · {isHandheld ? 'Android' : isAndroid ? 'Android TV' : isWebOS ? 'LG webOS' : 'Browser'}
           </p>
         </div>
         <div class="page-end" />

@@ -8,6 +8,7 @@ export type Route =
   | { name: 'library'; view: Item }
   | { name: 'search' }
   | { name: 'settings' }
+  | { name: 'downloads' }
   | { name: 'details'; id: string }
   | { name: 'player'; id: string; startMs?: number; fromStart?: boolean }
 
@@ -18,10 +19,11 @@ export interface Settings {
   autoplayNext: boolean
   navSound: boolean
   screensaver: boolean
+  downloadWifiOnly: boolean   // tablets
   subtitleDelayMs: number     // shows subtitles later (+) or earlier (−) in the TV's own player (LG)
 }
 
-export const defaultSettings: Settings = { language: 'en', maxBitrate: 0, subtitlesByDefault: false, autoplayNext: true, navSound: false, screensaver: true, subtitleDelayMs: 0 }
+export const defaultSettings: Settings = { language: 'en', maxBitrate: 0, subtitlesByDefault: false, autoplayNext: true, navSound: false, screensaver: true, downloadWifiOnly: true, subtitleDelayMs: 0 }
 
 export interface AppCtx {
   api: Api
@@ -40,6 +42,11 @@ export interface AppCtx {
   baseRoute: Route
   /** Opens the context menu (watched, favorite, delete…) for an item. */
   openMenu: (item: Item, opts?: { confirmDelete?: boolean; inResume?: boolean }) => void
+  /** Tablets: choose the quality and download these titles. */
+  openDownload: (items: Item[], title: string) => void
+  /** The server can't be reached: only what is on the device works. */
+  offline: boolean
+  retryServer: () => void
   switchProfile: () => void
   addProfile: () => void
   accountCount: number

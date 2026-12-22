@@ -213,7 +213,22 @@ function offsetWithin(el: HTMLElement, container: Element, axis: 'x' | 'y'): num
   return off
 }
 
-export function reveal(el: HTMLElement, instant = false, axes: 'xy' | 'x' = 'xy') {
+/* ---------- Touch ----------
+ * With a finger the page scrolls natively and nothing is "selected": focus still follows the taps
+ * (so a keyboard or remote can take over at any time) but it never moves the page.
+ * <html class="touch"> switches the styles.
+ */
+let touch = false
+export const isTouch = () => touch
+export function setTouch(on: boolean) {
+  if (touch === on) return
+  touch = on
+  document.documentElement.classList.toggle('touch', on)
+  window.dispatchEvent(new Event('aurora-touch'))
+}
+
+export function reveal(el: HTMLElement, instant = false, axes: 'xy' | 'x' = 'xy', evenTouch = false) {
+  if (touch && !evenTouch) return
   let node: Element | null = el.parentElement
   while (node) {
     const mode = node.getAttribute('data-scroll')
@@ -248,6 +263,7 @@ export function startNavigation(onBack: () => void) {
     const target = e.target as HTMLElement
     const isInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
 
+    if (dir && !isInput) setTouch(false)
     if (dir) {
       if (isInput && (dir === 'left' || dir === 'right')) {
         const inp = target as HTMLInputElement
@@ -344,6 +360,39 @@ export function startNavigation(onBack: () => void) {
   document.addEventListener('click', (e) => {
     if (ptrFired) { ptrFired = false; e.preventDefault(); e.stopPropagation() }
   }, true)
+
+  // Finger: holding a card opens its menu (the browser sends no mousedown until the finger is lifted).
+  let tEl: HTMLElement | null = null
+  let tTimer: number | undefined
+  let tFired = false
+  let tx = 0, ty = 0
+  const cancelHold = () => { clearTimeout(tTimer); tEl = null }
+  document.addEventListener('touchstart', (e) => {
+    setTouch(true)
+    tFired = false
+    cancelHold()
+    if (e.touches.length !== 1) return
+    const el = (e.target as HTMLElement).closest('[data-nav]') as HTMLElement | null
+    if (!el) return
+    tEl = el; tx = e.touches[0].clientX; ty = e.touches[0].clientY
+    tTimer = window.setTimeout(() => {
+      if (tEl !== el) return
+      try { el.focus({ preventScroll: true }) } catch { el.focus() }
+      if (!el.dispatchEvent(new CustomEvent('tvlongpress', { bubbles: true, cancelable: true }))) tFired = true
+    }, 500)
+  }, { passive: true, capture: true })
+  document.addEventListener('touchmove', (e) => {
+    const p = e.touches[0]
+    if (tEl && p && Math.abs(p.clientX - tx) + Math.abs(p.clientY - ty) > 12) cancelHold()
+  }, { passive: true, capture: true })
+  document.addEventListener('touchcancel', cancelHold, true)
+  document.addEventListener('touchend', (e) => {
+    cancelHold()
+    if (tFired) { tFired = false; e.preventDefault() }   // lifting the finger after a hold is not a tap
+  }, { passive: false, capture: true } as AddEventListenerOptions)
+  document.addEventListener('contextmenu', (e) => {
+    if (touch && !(e.target as HTMLElement).closest('input')) e.preventDefault()
+  })
 
   document.addEventListener('keyup', (e) => {
     if (!(e.key === 'Enter' || e.keyCode === 13)) return

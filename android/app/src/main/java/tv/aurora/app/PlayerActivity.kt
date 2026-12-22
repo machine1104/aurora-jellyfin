@@ -13,7 +13,9 @@ import android.os.Looper
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.GestureDetector
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -23,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -33,6 +36,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
@@ -127,6 +131,12 @@ class PlayerActivity : Activity() {
     private var lastReport = 0L
     private var hideAt = 0L
 
+    /** Last used with a finger: shows the on-screen buttons. Any key of a remote or keyboard goes back to the TV way. */
+    private var touch = false
+    private lateinit var touchPlay: ImageView
+    private lateinit var touchRow: LinearLayout
+    private lateinit var touchClose: View
+
     private val hasChapters get() = chapterItems.size > 1
 
     /** On-screen texts, sent by the app from its language files (web/src/i18n); English if missing. */
@@ -149,6 +159,9 @@ class PlayerActivity : Activity() {
                 Segment(s.optString("type"), s.optLong("startMs"), s.optLong("endMs"))
             }
         } ?: emptyList()
+        val tv = isTv()
+        touch = !tv
+        if (!tv) handheldWindow()
         labels = req.optJSONObject("labels")
         uiLocale = Locale.forLanguageTag(req.optString("lang").ifEmpty { "en" })
         nextTitle = req.optString("nextTitle").takeIf { it.isNotEmpty() }
@@ -174,6 +187,15 @@ class PlayerActivity : Activity() {
         player = ExoPlayer.Builder(this, renderers)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
+            .apply {
+                // A downloaded title is read from the device.
+                if (req.optBoolean("local")) setMediaSourceFactory(DefaultMediaSourceFactory(Downloads.playback(this@PlayerActivity)))
+                if (!tv) {
+                    // Calls and other apps pause the video, and so does unplugging the headphones.
+                    setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+                    setHandleAudioBecomingNoisy(true)
+                }
+            }
             .build()
         playerView.player = player
 
@@ -221,6 +243,7 @@ class PlayerActivity : Activity() {
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 showPauseBadge(!playWhenReady)
+                updateTouchUi()
                 if (!playWhenReady) showOverlay() else if (menuOpen()) showOverlay()  // restart the auto-close countdown
             }
             override fun onTracksChanged(tracks: Tracks) { applyStartTracks() }
@@ -322,6 +345,8 @@ class PlayerActivity : Activity() {
         }
         root.addView(pauseBadge, FrameLayout.LayoutParams(dp(96f), dp(96f), Gravity.CENTER))
 
+        buildTouchControls(root)
+
         trickBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; visibility = View.GONE }
         trickImage = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -360,6 +385,113 @@ class PlayerActivity : Activity() {
         root.addView(sheet, FrameLayout.LayoutParams(dp(420f), -1, Gravity.END))
 
         setContentView(root)
+    }
+
+    /* ---------------- Finger ---------------- */
+
+    private fun buildTouchControls(root: FrameLayout) {
+        fun round(icon: Int, size: Float, inner: Float, onClick: () -> Unit) = FrameLayout(this).apply {
+            background = pill(0x66000000, size / 2)
+            addView(ImageView(this@PlayerActivity).apply { setImageResource(icon) }, FrameLayout.LayoutParams(dp(inner), dp(inner), Gravity.CENTER))
+            setOnClickListener { onClick() }
+        }
+        val play = round(R.drawable.ic_pause, 84f, 42f) { togglePlay() }
+        touchPlay = play.getChildAt(0) as ImageView
+        touchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+            addView(round(R.drawable.ic_replay, 60f, 30f) { jump(-10_000) }, LinearLayout.LayoutParams(dp(60f), dp(60f)))
+            addView(play, LinearLayout.LayoutParams(dp(84f), dp(84f)).apply { marginStart = dp(48f); marginEnd = dp(48f) })
+            addView(round(R.drawable.ic_forward, 60f, 30f) { jump(10_000) }, LinearLayout.LayoutParams(dp(60f), dp(60f)))
+        }
+        root.addView(touchRow, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        touchClose = round(R.drawable.ic_back, 48f, 28f) { stop() }.apply { visibility = View.GONE }
+        root.addView(touchClose, FrameLayout.LayoutParams(dp(48f), dp(48f), Gravity.TOP or Gravity.START).apply { setMargins(dp(32f), dp(28f), 0, 0) })
+    }
+
+    private fun updateTouchUi() {
+        val on = touch && overlayShown && sheet.visibility != View.VISIBLE
+        touchRow.visibility = if (on && !chaptersOpen()) View.VISIBLE else View.GONE
+        touchClose.visibility = if (on) View.VISIBLE else View.GONE
+        touchPlay.setImageResource(if (player.playWhenReady) R.drawable.ic_pause else R.drawable.ic_play)
+        pauseBadge.visibility = if (touch) View.GONE else View.VISIBLE
+    }
+
+    private fun jump(ms: Long) {
+        val dur = player.duration.takeIf { it > 0 } ?: return
+        val to = (player.currentPosition + ms).coerceIn(0, dur - 1000)
+        player.seekTo(to)
+        updateBar(to, dur)
+        if (overlayShown) showOverlay()
+    }
+
+    private fun hit(v: View?, e: MotionEvent, grow: Float = 0f): Boolean {
+        if (v == null || !v.isShown || v.width == 0) return false
+        val at = IntArray(2); v.getLocationInWindow(at)
+        val g = dp(grow)
+        return e.x >= at[0] - g && e.x <= at[0] + v.width + g && e.y >= at[1] - g && e.y <= at[1] + v.height + g
+    }
+
+    /** What the finger went down on decides who gets the whole gesture. */
+    private enum class Finger { NONE, BAR, VIEW, VIDEO }
+    private var finger = Finger.NONE
+
+    private val gestures by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                when {
+                    sheet.visibility == View.VISIBLE -> hideSheet()
+                    chaptersOpen() -> leaveControls()
+                    overlayShown -> hideOverlay()
+                    else -> showOverlay()
+                }
+                return true
+            }
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                val w = window.decorView.width
+                when {
+                    e.x < w * 0.35f -> { showOverlay(); jump(-10_000) }
+                    e.x > w * 0.65f -> { showOverlay(); jump(10_000) }
+                    else -> togglePlay()
+                }
+                return true
+            }
+        })
+    }
+
+    private fun scrubTo(x: Float) {
+        val dur = player.duration.takeIf { it > 0 } ?: return
+        val at = IntArray(2); segBar.getLocationInWindow(at)
+        val to = (dur * ((x - at[0]) / segBar.width).coerceIn(0f, 1f)).toLong().coerceIn(0, dur - 1000)
+        scrubPos = to
+        showOverlay()
+        updateScrubUi(to, dur)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // The Magic Remote-style pointers of some TVs are mice: they keep working as before.
+        if (event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            touch = true
+            val sheetOpen = sheet.visibility == View.VISIBLE
+            finger = when {
+                sheetOpen -> if (hit(sheet, event)) Finger.VIEW else Finger.VIDEO
+                skipSegment != null && hit(skipButton, event) || nextShown && hit(nextCard, event) -> Finger.VIEW
+                !overlayShown -> Finger.VIDEO
+                hit(touchRow, event) || hit(touchClose, event, 10f) || hit(controlRow, event, 4f) && !hit(timeText, event) || hit(chapterScroll, event) -> Finger.VIEW
+                hit(segBar, event, 22f) && player.duration > 0 -> Finger.BAR
+                else -> Finger.VIDEO
+            }
+        }
+        val done = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
+        when (finger) {
+            Finger.BAR -> if (!done) scrubTo(event.x) else { ui.removeCallbacks(commitScrub); commitScrub.run(); showOverlay() }
+            Finger.VIEW -> { if (overlayShown) showOverlay(); return super.dispatchTouchEvent(event) }
+            Finger.VIDEO -> gestures.onTouchEvent(event)
+            Finger.NONE -> {}
+        }
+        if (done) finger = Finger.NONE
+        return true
     }
 
     private fun buildNextCard() {
@@ -580,7 +712,7 @@ class PlayerActivity : Activity() {
 
     private fun chaptersOpen() = chapterScroll?.visibility == View.VISIBLE
 
-    private fun menuOpen() = sheet.visibility == View.VISIBLE || inControls()
+    private fun menuOpen() = sheet.visibility == View.VISIBLE || inControls() || chaptersOpen()
 
     /** Show the controls. While playing, they (and any open menu) close after a few idle seconds; paused, they stay. */
     private fun showOverlay() {
@@ -590,6 +722,7 @@ class PlayerActivity : Activity() {
         overlay.animate().alpha(1f).setDuration(200).start()
         placeSubtitles()
         hideAt = if (!player.playWhenReady) Long.MAX_VALUE else System.currentTimeMillis() + (if (menuOpen()) 6000 else 4000)
+        updateTouchUi()
     }
 
     private fun hideOverlay() {
@@ -598,12 +731,19 @@ class PlayerActivity : Activity() {
         updateSkip(player.currentPosition)
         overlay.animate().alpha(0f).setDuration(400).start()
         placeSubtitles()
+        updateTouchUi()
     }
 
     /** Subtitles move above whatever covers the bottom of the picture: controls, chapters or the next-episode card. */
     private fun placeSubtitles() {
         val lift = when { overlayShown -> if (chaptersOpen()) 300f else 230f; nextShown -> 150f; else -> 0f }
-        playerView.subtitleView?.animate()?.translationY(-dp(lift).toFloat())?.setDuration(250)?.start()
+        var up = dp(lift)
+        // With the finger's buttons in the middle: right above the title, clear of them.
+        if (touch && overlayShown && !chaptersOpen() && titleBlock.height > 0) {
+            val at = IntArray(2); titleBlock.getLocationInWindow(at)
+            up = (playerView.height * 0.91f - at[1]).toInt() + dp(6f)
+        }
+        playerView.subtitleView?.animate()?.translationY(-up.toFloat())?.setDuration(250)?.start()
     }
 
     /** Back to the video: the remote's OK and arrows control playback again. */
@@ -623,6 +763,7 @@ class PlayerActivity : Activity() {
         chaptersHeader?.visibility = if (on) View.VISIBLE else View.GONE
         titleBlock.visibility = if (on) View.GONE else View.VISIBLE
         controlRow.visibility = if (on) View.GONE else View.VISIBLE
+        updateTouchUi()
     }
 
     private fun showChapters() {
@@ -673,6 +814,7 @@ class PlayerActivity : Activity() {
     private fun hideSheet() {
         sheet.visibility = View.GONE
         pillTracks.requestFocus()
+        updateTouchUi()
     }
 
     /** Every track of a type in file order, as (group, index in group). */
@@ -898,9 +1040,11 @@ class PlayerActivity : Activity() {
         val sheetOpen = sheet.visibility == View.VISIBLE
         val controls = !sheetOpen && inControls()
         val onChapter = chapterCards.any { it.isFocused }
+        if (touch && event.keyCode != KeyEvent.KEYCODE_BACK && !event.isSystem) { touch = false; updateTouchUi() }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP) {
                 when {
+                    touch && !sheetOpen && !chaptersOpen() -> stop()   // with a finger, tapping the video hides the controls
                     sheetOpen -> hideSheet()
                     chaptersOpen() -> { setChaptersVisible(false); pillChapters?.requestFocus(); showOverlay() }
                     scrubPos != null -> { ui.removeCallbacks(commitScrub); scrubPos = null; trickBox.visibility = View.GONE }
@@ -955,6 +1099,11 @@ class PlayerActivity : Activity() {
             else -> return super.dispatchKeyEvent(event)
         }
         return true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && !isTv()) hideSystemBars()
     }
 
     override fun onStop() {

@@ -6,12 +6,14 @@ import type { Item, PersonInfo } from '../api/types'
 import { Card } from '../components/Card'
 import { Icon } from '../components/Icon'
 import { Backdrop, Shelf } from '../components/Shelf'
-import { focusEl, focusFirst } from '../nav/focus'
+import { focusEl, focusFirst, isTouch } from '../nav/focus'
+import { canDownload, useDownloads, type Download } from '../offline'
 import { useApp } from '../store'
 import { languageName, locale, t } from '../i18n'
 
 export function Details({ id, active }: { id: string; active: boolean }) {
-  const { api, push, toast, refreshKey, openMenu } = useApp()
+  const { api, push, toast, refreshKey, openMenu, openDownload, session } = useApp()
+  const stored = useDownloads(session)
   const [item, setItem] = useState<Item | null>(null)
   const [series, setSeries] = useState<Item | null>(null)
   const [seasons, setSeasons] = useState<Item[]>([])
@@ -110,6 +112,8 @@ export function Details({ id, active }: { id: string; active: boolean }) {
   const fav = !!item.UserData?.IsFavorite
   const played = !!item.UserData?.Played
   const badges = videoBadges(item)
+  const single = item.Type === 'Movie' || item.Type === 'Episode' || item.Type === 'Video'
+  const mine = single ? stored.find((d) => d.id === item.Id) : undefined
   const people = (art.People || item.People || []).filter((p) => p.Type === 'Actor' || p.Type === 'Director').slice(0, 20)
 
   async function toggleFav() {
@@ -123,9 +127,10 @@ export function Details({ id, active }: { id: string; active: boolean }) {
   }
 
   return (
-    <div class="page details" onFocusCapture={(e) => setDimmed(!(e.target as HTMLElement).closest('.details-hero'))}>
+    <div class="page details" onFocusCapture={(e) => !isTouch() && setDimmed(!(e.target as HTMLElement).closest('.details-hero'))}>
       {active ? <Backdrop src={backdropUrl(api, item) || backdropUrl(api, art)} dim={dimmed ? 0.72 : 0} kenburns /> : null}
-      <div class="scroller" data-scroll="y" data-scroll-offset="10">
+      <div class="scroller" data-scroll="y" data-scroll-offset="10"
+        onScroll={(e) => { const s = e.currentTarget as HTMLElement; if (isTouch()) setDimmed(s.scrollTop > s.clientHeight * 0.3) }}>
         <section class="details-hero" data-row data-row-top>
           <div class="details-info">
             {logo ? <img class="hero-logo" src={logo} alt={art.Name} /> : <h1 class="hero-title">{art.Name}</h1>}
@@ -165,6 +170,14 @@ export function Details({ id, active }: { id: string; active: boolean }) {
                 <Icon name={fav ? 'heart' : 'heartOutline'} />
                 <span class="round-label">{fav ? t('details.inFavorites') : t('action.addFavorite')}</span>
               </button>
+              {canDownload && (single ? item.CanDownload !== false : episodes.length > 0) ? (
+                <button data-nav class={'round-btn' + (mine ? ' on' : '')} aria-label={t('dl.download')}
+                  onClick={() => (mine ? push({ name: 'downloads' }) : single ? openDownload([item], item.Name)
+                    : openDownload(episodes, `${art.Name} · ${seasons.find((s) => s.Id === season)?.Name || ''}`))}>
+                  {mine && mine.state === 'downloading' ? <span class="dl-pct">{Math.floor(mine.percent)}%</span> : <Icon name={mine && mine.state === 'done' ? 'check' : 'download'} />}
+                  <span class="round-label">{single ? t('dl.download') : t('dl.season')}</span>
+                </button>
+              ) : null}
               {item.CanDelete ? (
                 <button data-nav class="round-btn" onClick={() => openMenu(item, { confirmDelete: true })} aria-label={t('action.delete')}>
                   <Icon name="trash" />
@@ -194,6 +207,7 @@ export function Details({ id, active }: { id: string; active: boolean }) {
                 <div class="episode-wrap" key={e.Id}>
                   <Card item={e} variant="episode"
                     onClick={(x) => push({ name: 'player', id: x.Id, startMs: (x.UserData?.PlaybackPositionTicks || 0) / TICKS_PER_MS })} />
+                  {canDownload && e.CanDownload !== false ? <EpisodeDownload e={e} d={stored.find((x) => x.id === e.Id)} /> : null}
                   <p class="episode-overview">{plainText(e.Overview)}</p>
                 </div>
               ))}
@@ -208,6 +222,18 @@ export function Details({ id, active }: { id: string; active: boolean }) {
         <div class="page-end" />
       </div>
     </div>
+  )
+}
+
+/** Tablets: download one episode, or see how it is going. */
+function EpisodeDownload({ e, d }: { e: Item; d?: Download }) {
+  const { push, openDownload } = useApp()
+  return (
+    <button data-nav class={'ep-dl' + (d && d.state === 'done' ? ' done' : '')}
+      onClick={() => (d ? push({ name: 'downloads' }) : openDownload([e], `${episodeLabel(e)} · ${e.Name}`))}>
+      <Icon name={d && d.state === 'done' ? 'check' : 'download'} />
+      {!d ? t('dl.download') : d.state === 'done' ? t('dl.done') : d.state === 'downloading' ? Math.floor(d.percent) + '%' : d.state === 'failed' ? t('dl.failed') : t('dl.queued')}
+    </button>
   )
 }
 

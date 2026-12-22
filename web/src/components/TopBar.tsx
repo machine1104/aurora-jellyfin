@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { focusEl, focusFirst } from '../nav/focus'
 import { isBackKey } from '../platform'
+import { canDownload } from '../offline'
 import { useApp, type Route } from '../store'
 import { Icon } from './Icon'
 import { t } from '../i18n'
@@ -16,17 +17,18 @@ function sameRoute(a: Route, b: Route) {
  * It is part of the page's first row, so it scrolls away with it.
  */
 export function TopBar() {
-  const { views, replaceBase, baseRoute, session } = useApp()
+  const { views, replaceBase, baseRoute, session, offline } = useApp()
   const [open, setOpen] = useState(false)
   const burger = useRef<HTMLButtonElement>(null)
   const side = useRef<HTMLDivElement>(null)
 
   const entries: { label: string; route: Route; icon: string }[] = [
-    { label: t('nav.home'), route: { name: 'home' }, icon: 'home' },
+    ...(offline ? [] : [{ label: t('nav.home'), route: { name: 'home' } as Route, icon: 'home' }]),
     ...views
       .filter((v) => !v.CollectionType || ['movies', 'tvshows', 'boxsets', 'homevideos', 'mixed'].includes(v.CollectionType))
       .map((v) => ({ label: v.Name, route: { name: 'library', view: v } as Route, icon: v.CollectionType === 'tvshows' ? 'tv' : 'film' })),
-    { label: t('nav.search'), route: { name: 'search' }, icon: 'search' },
+    ...(offline ? [] : [{ label: t('nav.search'), route: { name: 'search' } as Route, icon: 'search' }]),
+    ...(canDownload ? [{ label: t('nav.downloads'), route: { name: 'downloads' } as Route, icon: 'download' }] : []),
     { label: t('nav.settings'), route: { name: 'settings' }, icon: 'user' },
   ]
 

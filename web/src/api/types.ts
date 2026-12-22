@@ -35,6 +35,8 @@ export interface MediaStream {
 export interface MediaSource {
   Id: string
   Container?: string
+  Size?: number
+  Bitrate?: number
   Path?: string
   SupportsDirectPlay?: boolean
   SupportsDirectStream?: boolean
@@ -87,6 +89,7 @@ export interface Item {
   Status?: string
   EndDate?: string
   CanDelete?: boolean
+  CanDownload?: boolean
   Studios?: { Name: string; Id?: string }[]
   Chapters?: { StartPositionTicks: number; Name?: string }[]
   Trickplay?: Record<string, Record<string, { Width: number; Height: number; TileWidth: number; TileHeight: number; ThumbnailCount: number; Interval: number }>>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Item } from '../api/types'
 import { Card } from '../components/Card'
 import { TopBar } from '../components/TopBar'
+import { isTouch } from '../nav/focus'
 import { useApp } from '../store'
 import { t } from '../i18n'
 
@@ -12,6 +13,12 @@ export function Search() {
   const { api } = useApp()
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Item[] | null>(null)
+  const [touch, setTouched] = useState(isTouch)
+  useEffect(() => {
+    const f = () => setTouched(isTouch())
+    window.addEventListener('aurora-touch', f)
+    return () => window.removeEventListener('aurora-touch', f)
+  }, [])
   const timer = useRef<number | undefined>(undefined)
 
   useEffect(() => {
@@ -29,9 +36,13 @@ export function Search() {
         <div data-row data-row-top>
           <TopBar />
           <div class="search-field">
-            <span class={q ? '' : 'dim'}>{q || t('search.placeholder')}</span><span class="caret" />
+            {touch
+              ? <input data-nav class="search-input" type="search" value={q} placeholder={t('search.placeholder')} autocomplete="off"
+                  onInput={(e) => setQ((e.target as HTMLInputElement).value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+              : <><span class={q ? '' : 'dim'}>{q || t('search.placeholder')}</span><span class="caret" /></>}
           </div>
-          <div class="keyboard" data-nav-group>
+          <div class="keyboard" data-nav-group style={touch ? { display: 'none' } : undefined}>
             <div class="kb-row">
               {KEYS.map((k) => (
                 <button data-nav class="key" onClick={() => setQ(q + k)}>{k}</button>

@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { Api } from './api/jellyfin'
 import type { Item, Session } from './api/types'
 import { ensureFocus, focusEl, focusFirst, focusSpot, setNavSound, spotOf, startNavigation, type Spot } from './nav/focus'
-import { exitApp, setBackHandler } from './platform'
+import { exitApp, isHandheld, native, setBackHandler } from './platform'
+import { canDownload, setOffline as noteOffline, syncPositions } from './offline'
+import { Icon } from './components/Icon'
 import { Ctx, loadAccounts, loadSettings, saveAccounts, saveSettings, sameAccount, type AppCtx, type Route, type Settings } from './store'
 import { Login } from './screens/Login'
 import { Home } from './screens/Home'
@@ -11,6 +13,8 @@ import { Details } from './screens/Details'
 import { Search } from './screens/Search'
 import { SettingsScreen } from './screens/Settings'
 import { Player } from './screens/Player'
+import { Downloads } from './screens/Downloads'
+import { DownloadSheet } from './components/DownloadSheet'
 import { ItemMenu } from './components/ItemMenu'
 import { Screensaver } from './components/Screensaver'
 import { Profiles } from './screens/Profiles'
@@ -68,7 +72,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
   const rearmSaver = useRef<() => void>(() => {})
   useEffect(() => {
     setNavSound(settings.navSound)
-    if (!settings.screensaver) return
+    if (!settings.screensaver || isHandheld) return   // a tablet turns its screen off by itself
     let timer = 0
     const arm = () => {
       clearTimeout(timer)
@@ -123,12 +127,45 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
     }
   }
 
+  // Tablets away from home: if the server doesn't answer, go to what is on the device and keep looking for it.
+  const [offline, setOffline] = useState(false)
+  const offlineRef = useRef(false)
+  const connect = useRef(async (_quiet?: boolean) => {})
+  connect.current = async (quiet = false) => {
+    const setAway = (on: boolean) => { offlineRef.current = on; noteOffline(on); setOffline(on) }
+    try {
+      const v = api.views()
+      const late = new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), canDownload ? 6000 : 60000))
+      setViews(await Promise.race([v, late]))
+      if (offlineRef.current) { setAway(false); toast(t('dl.backOnline')) }
+      if (canDownload) syncPositions(api).then((n) => { if (n) setRefreshKey((k) => k + 1) })
+    } catch (e: any) {
+      if (e && e.status === 401) { onLogout(); return }
+      if (!quiet) toast(t('app.cannotReachServer'))
+      if (!canDownload || offlineRef.current) return
+      setAway(true)
+      const cur = stackRef.current
+      if (cur.length === 1 && cur[0].route.name !== 'settings') replaceBase({ name: 'downloads' })
+    }
+  }
+  useEffect(() => { connect.current() }, [api])
   useEffect(() => {
-    api.views().then(setViews).catch((e) => {
-      if (e && e.status === 401) onLogout()
-      else toast(t('app.cannotReachServer'))
-    })
+    if (!canDownload) return
+    const id = window.setInterval(() => { if (offlineRef.current && !document.hidden) connect.current(true) }, 15000)
+    const again = () => { if (!document.hidden) connect.current(true) }
+    window.addEventListener('online', again)
+    window.addEventListener('offline', again)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('online', again); window.removeEventListener('offline', again); document.removeEventListener('visibilitychange', again)
+    }
   }, [api])
+  useEffect(() => { if (canDownload) native!.setWifiOnly(settings.downloadWifiOnly) }, [settings.downloadWifiOnly])
+
+  const [dl, setDl] = useState<{ items: Item[]; title: string } | null>(null)
+  const dlRef = useRef(dl)
+  dlRef.current = dl
 
   const toastTimer = useRef<number | undefined>(undefined)
   function toast(msg: string) {
@@ -153,6 +190,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
   }
 
   function back() {
+    if (dlRef.current) { setDl(null); return }
     if (menuRef.current) { closeMenu(); return }
     if (document.querySelector('.sidebar-layer')) { window.dispatchEvent(new Event('aurora-close-sidebar')); return }
     const cur = stackRef.current
@@ -169,7 +207,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
       setStack(next)
       return
     }
-    if (cur[0].route.name !== 'home') { replaceBase({ name: 'home' }); return }
+    if (cur[0].route.name !== 'home' && !(offlineRef.current && cur[0].route.name === 'downloads')) { replaceBase({ name: offlineRef.current ? 'downloads' : 'home' }); return }
     const now = Date.now()
     if (now - exitArmed.current < 2500) { exitApp(); return }
     exitArmed.current = now
@@ -207,15 +245,22 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
     bumpRefresh: () => setRefreshKey((k) => k + 1),
     baseRoute: stack[0].route,
     openMenu,
+    openDownload: (items, title) => setDl({ items, title }),
+    offline,
+    retryServer: () => { connect.current() },
   }
 
   return (
     <Ctx.Provider value={ctx}>
       {stack.map((e, i) => (
-        <div key={e.key} class="screen" style={{ display: i === stack.length - 1 ? 'block' : 'none' }}>
+        <div key={e.key} class={'screen' + (i ? ' over' : '')} style={{ display: i === stack.length - 1 ? 'block' : 'none' }}>
           {renderRoute(e.route, i === stack.length - 1)}
         </div>
       ))}
+      {stack.length > 1 && stack[stack.length - 1].route.name !== 'player' ? (
+        <button class="touch-back" onClick={back} aria-label={t('app.back')}><Icon name="chevronLeft" /></button>
+      ) : null}
+      {dl ? <DownloadSheet items={dl.items} title={dl.title} onClose={() => setDl(null)} /> : null}
       {menuItem ? <ItemMenu item={menuItem} startConfirm={menuConfirm} inResume={menuInResume} onClose={closeMenu} onChanged={onItemChanged} /> : null}
       {saver ? <Screensaver /> : null}
       <div class={'toast' + (toastMsg ? ' show' : '')}>{toastMsg}</div>
@@ -229,6 +274,7 @@ function renderRoute(r: Route, active: boolean) {
     case 'library': return <Library view={r.view} active={active} />
     case 'search': return <Search />
     case 'settings': return <SettingsScreen />
+    case 'downloads': return <Downloads />
     case 'details': return <Details id={r.id} active={active} />
     case 'player': return <Player id={r.id} startMs={r.startMs} fromStart={r.fromStart} />
   }

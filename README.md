@@ -1,7 +1,7 @@
 # Aurora
 
 **A Jellyfin client for the TV, made to feel like Apple TV.**
-One codebase for **Android TV / Google TV** and **LG webOS**.
+One codebase for **Android TV / Google TV**, **LG webOS** and **Android tablets**, where titles can be downloaded and watched offline.
 
 ![Home](docs/screenshots/home.jpg)
 
@@ -23,6 +23,8 @@ Aurora is not a skin of the official app: it is written from scratch around the 
 | Rows with depth cards | Sidebar menu |
 | ![Settings](docs/screenshots/settings.jpg) | |
 | Settings, with the language | |
+| ![Download a season](docs/screenshots/tablet-download.jpg) | ![Player on a tablet](docs/screenshots/tablet-player.jpg) |
+| Tablet: download a whole season | Tablet: player with touch controls |
 
 Titles, artwork and descriptions come from your own Jellyfin server (here partly in Italian).
 On LG the video is drawn on a separate plane that screenshots cannot capture, so the player shots show the episode artwork in its place.
@@ -60,13 +62,21 @@ On LG the video is drawn on a separate plane that screenshots cannot capture, so
   is the same web app, so both platforms behave alike.
 - Finds Jellyfin servers on the local network by itself; sign in with Quick Connect or user and password; several profiles.
 
+**Android tablet** (same APK)
+- Made for fingers: swipe the pages, the rows and the carousel, hold a title for its menu, type with the system keyboard.
+- In the player: tap for the controls, double tap the sides for ±10 s, drag the bar with thumbnails.
+- **Downloads** of movies, episodes and whole seasons, in the original quality or converted by the server to a smaller
+  1080p, 720p or 480p version. Artwork, subtitles, chapters and skip markers come along.
+- They go on in the background, can be paused, resume by themselves, and use only Wi-Fi unless you say otherwise.
+- **Works without the server**: Aurora opens on your downloads, and the positions reach Jellyfin when it is back.
+
 **Languages**: English and Italian. Adding one is a single file (see [Translations](#translations)).
 
 ## Install
 
 Download the files from the [latest release](../../releases/latest).
 
-- **Android TV / Google TV** — `Aurora-<version>.apk`. Sideload it (e.g. with the *Downloader* app, or
+- **Android TV / Google TV / Android tablet** — `Aurora-<version>.apk`. Sideload it (e.g. with the *Downloader* app, or
   `adb install Aurora-<version>.apk`).
 - **LG webOS** — `tv.aurora.app_<version>_all.ipk`. Install it with webOS Developer Mode, see [webos/README.md](webos/README.md).
 
@@ -76,7 +86,7 @@ Download the files from the [latest release](../../releases/latest).
 # web app (shared by both platforms)
 cd web && npm install && npm run build
 
-# Android TV: JDK 17+ and the Android SDK; the web build is copied into the APK
+# Android TV and tablet: JDK 17+ and the Android SDK; the web build is copied into the APK
 cd android && ./gradlew assembleRelease        # app/build/outputs/apk/release/
 
 # LG webOS
@@ -93,7 +103,7 @@ web/       Preact + TypeScript interface, built to one classic script for old TV
   src/i18n/      on-screen texts, one file per language
   src/nav/       spatial navigation for the remote and the Magic Remote
   src/screens/   home, library, details, search, player…
-android/   Android TV shell: WebView for the interface, native ExoPlayer activity for playback
+android/   Android shell: WebView for the interface, native ExoPlayer activity for playback, downloads
 webos/     packaging for LG webOS (appinfo, icons)
 ```
 

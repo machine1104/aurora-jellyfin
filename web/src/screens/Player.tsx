@@ -5,7 +5,8 @@ import { Icon } from '../components/Icon'
 import { focusEl, focusFirst } from '../nav/focus'
 import { isAndroid, isBackKey, native, onNative, type NativePlayRequest } from '../platform'
 import { useApp } from '../store'
-import { parseVtt, prepare, rememberForSeries, reportBody, streamLabel, trickplay, trickStyle, vttUrl, type Cue, type PrepareOpts, type Prepared } from './playback'
+import { findDownload, isOffline, localFile, notePosition } from '../offline'
+import { parseVtt, prepare, prepareLocal, rememberForSeries, reportBody, streamLabel, trickplay, trickStyle, vttUrl, type Cue, type PrepareOpts, type Prepared } from './playback'
 import { remPx } from '../nav/focus'
 import { locale, t, type TextKey } from '../i18n'
 
@@ -33,26 +34,43 @@ export function Player(props: { id: string; startMs?: number; fromStart?: boolea
  * ==================================================================== */
 
 function NativePlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
-  const { api, settings, back, toast } = useApp()
+  const { api, settings, back, toast, session } = useApp()
   const [current, setCurrent] = useState<Prepared | null>(null)
   const prep = useRef<Prepared | null>(null)
 
+  const localArt = (itemId: string) => {
+    const d = findDownload(session, itemId)
+    return d && d.files.includes('landscape.jpg') ? localFile(d, 'landscape.jpg') : undefined
+  }
+  /** Playback is over: tell the server; without it, what was watched on the device is sent later. */
+  function finish(p: Prepared, ms: number) {
+    const d = p.local
+    if (d) notePosition(d, ms, true)
+    if (d && isOffline()) return   // syncPositions() sends it when the server is back
+    api.reportStop(reportBody(p, ms, false)).then((ok) => { if (ok && d) notePosition(d, ms, false) })
+    if (!d) api.stopEncoding(p.playSessionId)
+  }
+
   async function start(itemId: string, fromMs: number, quiet = false) {
     try {
-      const p = await prepare(api, itemId, settings, { startMs: fromMs })
+      const stored = findDownload(session, itemId)
+      const d = stored && stored.state === 'done' ? stored : undefined
+      const p = d ? await prepareLocal(api, d, settings) : await prepare(api, itemId, settings, { startMs: fromMs })
+      const subFile = (index: number) => d && d.subs.find((x) => x.index === index)?.file
       prep.current = p
       setCurrent(p)
       const subs = p.subtitleStreams
         .filter(isExternalSub)
         .map((s) => ({
-          url: api.absolute((s.DeliveryUrl || `/Videos/${p.item.Id}/${p.source.Id}/Subtitles/${s.Index}/0/Stream.srt`)),
+          url: d ? localFile(d, subFile(s.Index)!) : api.absolute((s.DeliveryUrl || `/Videos/${p.item.Id}/${p.source.Id}/Subtitles/${s.Index}/0/Stream.srt`)),
           language: s.Language, label: streamLabel(s),
-          mime: /\.vtt/i.test(s.DeliveryUrl || '') ? 'text/vtt' : /\.(ass|ssa)/i.test(s.DeliveryUrl || '') ? 'text/x-ssa' : 'application/x-subrip',
+          mime: /\.vtt/i.test(s.DeliveryUrl || '') ? 'text/vtt' : /\.(ass|ssa)/i.test(s.DeliveryUrl || subFile(s.Index) || '') ? 'text/x-ssa' : 'application/x-subrip',
           selected: s.Index === p.subtitleIndex,
         }))
       const req: NativePlayRequest = {
         itemId: p.item.Id,
         url: p.url,
+        local: !!d,
         title: p.item.Type === 'Episode' ? (p.item.SeriesName || p.item.Name) : p.item.Name,
         subtitle: p.item.Type === 'Episode' ? `${episodeLabel(p.item)} · ${p.item.Name}` : (p.item.ProductionYear ? String(p.item.ProductionYear) : ''),
         startMs: fromMs,
@@ -63,7 +81,7 @@ function NativePlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
           : undefined,
         segments: p.segments.map((s) => ({ type: s.Type, startMs: s.StartTicks / TICKS_PER_MS, endMs: s.EndTicks / TICKS_PER_MS })),
         nextTitle: p.next && settings.autoplayNext ? `${episodeLabel(p.next)} · ${p.next.Name}` : undefined,
-        nextImage: p.next ? landscapeUrl(api, p.next, 640) : undefined,
+        nextImage: !p.next ? undefined : isOffline() ? localArt(p.next.Id) : landscapeUrl(api, p.next, 640),
         quiet,
         lang: locale(),
         labels: Object.fromEntries(NATIVE_LABELS.map((k) => [k, t(k)])),
@@ -71,9 +89,10 @@ function NativePlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
         textTrack: nativeSubs(p).findIndex((s) => s.Index === p.subtitleIndex), textCount: p.subtitleStreams.length,
         chapterItems: (p.item.Chapters || []).map((c, i) => ({ name: c.Name || t('player.chapter', { n: i + 1 }), ms: Math.round(c.StartPositionTicks / TICKS_PER_MS) })),
       }
-      const tp = trickplay(api, p)
+      if (d && d.trick && d.files.includes('trick-0.jpg')) req.trickplay = { ...d.trick, urlTemplate: localFile(d, 'trick-{tile}.jpg') }
+      const tp = d ? null : trickplay(api, p)
       if (tp) req.trickplay = { urlTemplate: tp.tileUrl(0).replace("/0.jpg", "/{tile}.jpg"), width: tp.width, height: tp.height, cols: tp.cols, rows: tp.rows, count: tp.count, interval: tp.interval }
-      api.reportStart(reportBody(p, fromMs, false))
+      if (!d || !isOffline()) api.reportStart(reportBody(p, fromMs, false))
       native!.play(JSON.stringify(req))
     } catch (e) {
       toast(t('player.unavailable'))
@@ -86,7 +105,8 @@ function NativePlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
     const offs = [
       onNative('progress', (d: { positionMs: number; paused: boolean } & NativeTracks) => {
         if (prep.current) noteTracks(prep.current, d)
-        if (prep.current) api.reportProgress(reportBody(prep.current, d.positionMs, d.paused, { EventName: 'timeupdate' }))
+        if (prep.current?.local) notePosition(prep.current.local, d.positionMs, true)
+        if (prep.current && !(prep.current.local && isOffline())) api.reportProgress(reportBody(prep.current, d.positionMs, d.paused, { EventName: 'timeupdate' }))
       }),
       // The user picked a track in the panel (not one applied by itself at the start).
       onNative('choice', (d: { kind: 'audio' | 'sub' } & NativeTracks) => {
@@ -95,14 +115,14 @@ function NativePlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
       onNative('stopped', (d: { positionMs: number } & NativeTracks) => {
         const p = prep.current
         if (p) noteTracks(p, d)
-        if (p) { api.reportStop(reportBody(p, d.positionMs, false)); api.stopEncoding(p.playSessionId) }
+        if (p) finish(p, d.positionMs)
         prep.current = null
         back()
       }),
       onNative('ended', (d: { positionMs: number; next: boolean } & NativeTracks) => {
         const p = prep.current
         if (p) noteTracks(p, d)
-        if (p) { api.reportStop(reportBody(p, d.positionMs, false)); api.stopEncoding(p.playSessionId) }
+        if (p) finish(p, d.positionMs)
         prep.current = null
         if (d.next && p?.next) start(p.next.Id, 0, true)
         else back()

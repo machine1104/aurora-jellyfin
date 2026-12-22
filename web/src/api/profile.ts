@@ -81,3 +81,24 @@ export function deviceProfile() {
     SubtitleProfiles: subtitleProfiles,
   }
 }
+
+/** Reduced download: one H.264 + stereo AAC version, in pieces, that any tablet plays. */
+export function downloadProfile(width: number, bitrate: number) {
+  return {
+    Name: 'Aurora download',
+    MaxStreamingBitrate: bitrate + 192_000,
+    MaxStaticBitrate: bitrate + 192_000,
+    DirectPlayProfiles: [],
+    TranscodingProfiles: [
+      { Container: 'ts', Type: 'Video', Protocol: 'hls', VideoCodec: 'h264', AudioCodec: 'aac', Context: 'Streaming', MaxAudioChannels: '2', MinSegments: 1, BreakOnNonKeyFrames: false },
+    ],
+    ContainerProfiles: [],
+    CodecProfiles: [
+      { Type: 'Video', Codec: 'h264', Conditions: [
+        { Condition: 'LessThanEqual', Property: 'Width', Value: String(width), IsRequired: false },
+        { Condition: 'LessThanEqual', Property: 'VideoBitDepth', Value: '8', IsRequired: false },
+      ] },
+    ],
+    SubtitleProfiles: ['srt', 'subrip', 'vtt', 'ass', 'ssa'].map((f) => ({ Format: f, Method: 'External' })),
+  }
+}

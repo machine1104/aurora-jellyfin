@@ -6,8 +6,11 @@ import type { Item, MediaSegment, MediaSource, MediaStream } from '../api/types'
 import { isAndroid } from '../platform'
 import type { Settings } from '../store'
 import { t } from '../i18n'
+import { isOffline, localItem, nextStored, type Download } from '../offline'
 
 export interface Prepared {
+  /** Playing from the device. */
+  local?: Download
   item: Item
   source: MediaSource
   url: string
@@ -46,7 +49,7 @@ function pickSubtitle(source: MediaSource, settings: Settings): number | undefin
 const choiceOf = (s: MediaStream): TrackChoice => ({ lang: s.Language || '', title: s.Title || undefined, forced: s.IsForced || undefined, sdh: s.IsHearingImpaired || undefined })
 
 /** The episode's track closest to the one chosen for the series: same language, then same name, forced and SDH kind. */
-function findTrack(list: MediaStream[], want: TrackChoice): MediaStream | undefined {
+export function findTrack(list: MediaStream[], want: TrackChoice): MediaStream | undefined {
   const score = (s: MediaStream) => ((s.Title || '') === (want.title || '') ? 4 : 0) + (!!s.IsForced === !!want.forced ? 2 : 0)
     + (!!s.IsHearingImpaired === !!want.sdh ? 2 : 0) + (/comment/i.test(s.Title || '') ? -3 : 0)
   return list.filter((s) => (s.Language || '') === want.lang).sort((a, b) => score(b) - score(a) || a.Index - b.Index)[0]
@@ -124,11 +127,40 @@ export async function prepare(api: Api, id: string, settings: Settings, opts: Pr
   }
 }
 
+/** Same as prepare() for a title on the device: nothing here needs the server. */
+export async function prepareLocal(api: Api, d: Download, settings: Settings): Promise<Prepared> {
+  const item = localItem(d)
+  const streams = d.streams.filter((s) => s.Type !== 'Subtitle' || !s.IsExternal || d.subs.some((x) => x.index === s.Index && d.files.includes(x.file)))
+  let audioIndex = d.audioIndex, subtitleIndex = d.subtitleIndex
+  let next: Item | null = nextStored(d)?.item || null
+  if (!isOffline() && item.SeriesId) {
+    // With the server at hand: the languages chosen meanwhile, and the next episode even if it isn't stored.
+    const late = new Promise<null>((r) => setTimeout(() => r(null), 2500))
+    const [want, eps] = await Promise.all([
+      Promise.race([api.seriesTracks(item.SeriesId), late]),
+      Promise.race([api.episodes(item.SeriesId, undefined, item.Id, 2).catch(() => null), late]),
+    ])
+    const a = want?.audio && findTrack(streams.filter((s) => s.Type === 'Audio'), want.audio)
+    if (a) audioIndex = a.Index
+    if (want?.sub === 'off') subtitleIndex = -1
+    else if (want?.sub) subtitleIndex = findTrack(streams.filter((s) => s.Type === 'Subtitle'), want.sub)?.Index ?? subtitleIndex
+    if (eps) next = eps.find((x) => x.Id !== item.Id) || null
+  }
+  const source: MediaSource = { Id: d.sourceId, MediaStreams: streams }
+  return {
+    local: d, item, source, url: d.url, isHls: d.hls, playMethod: 'DirectPlay', playSessionId: '',
+    audioStreams: streams.filter((s) => s.Type === 'Audio'),
+    subtitleStreams: streams.filter((s) => s.Type === 'Subtitle'),
+    audioIndex, subtitleIndex: subtitleIndex >= 0 ? subtitleIndex : pickSubtitle(source, settings),
+    segments: d.segments, next,
+  }
+}
+
 export function reportBody(p: Prepared, positionMs: number, paused: boolean, extra: Record<string, unknown> = {}) {
   return {
     ItemId: p.item.Id,
     MediaSourceId: p.source.Id,
-    PlaySessionId: p.playSessionId,
+    PlaySessionId: p.playSessionId || undefined,
     PositionTicks: Math.round(positionMs * TICKS_PER_MS),
     IsPaused: paused,
     CanSeek: true,
@@ -184,8 +216,9 @@ export interface Trick {
 }
 
 /** Jellyfin "trickplay" sprite sheets: thumbnails shown while scrubbing. */
-export function trickplay(api: Api, p: Prepared): Trick | null {
-  const byWidth = p.item.Trickplay?.[p.source.Id] || (p.item.Trickplay ? Object.values(p.item.Trickplay)[0] : undefined)
+export const trickplay = (api: Api, p: Prepared) => playerTrickplay(api, p.item, p.source.Id)
+export function playerTrickplay(api: Api, item: Item, sourceId: string): Trick | null {
+  const byWidth = item.Trickplay?.[sourceId] || (item.Trickplay ? Object.values(item.Trickplay)[0] : undefined)
   if (!byWidth) return null
   const widths = Object.keys(byWidth).map(Number).sort((a, b) => a - b)
   const w = widths.find((x) => x >= 320) || widths[widths.length - 1]
@@ -193,7 +226,7 @@ export function trickplay(api: Api, p: Prepared): Trick | null {
   if (!t) return null
   return {
     width: t.Width, height: t.Height, cols: t.TileWidth, rows: t.TileHeight, count: t.ThumbnailCount, interval: t.Interval,
-    tileUrl: (tile) => api.url(`/Videos/${p.item.Id}/Trickplay/${w}/${tile}.jpg`, { mediaSourceId: p.source.Id, ApiKey: api.s.token }),
+    tileUrl: (tile) => api.url(`/Videos/${item.Id}/Trickplay/${w}/${tile}.jpg`, { mediaSourceId: sourceId, ApiKey: api.s.token }),
   }
 }
 
