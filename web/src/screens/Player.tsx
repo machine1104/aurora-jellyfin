@@ -640,7 +640,7 @@ function WebPlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
       <div class={'pause-badge' + (paused ? ' show' : '')}><Icon name="pause" /></div>
 
       {cue ? (
-        <div class={'subtitle-line' + (showUi && !panel ? (chaptersOpen ? ' raised chapters' : ' raised bold') : nextShown ? ' raised next' : '')}
+        <div class={'subtitle-line' + (showUi ? (chaptersOpen ? ' raised chapters' : ' raised bold') : nextShown ? ' raised next' : '')}
           dangerouslySetInnerHTML={{ __html: cue.text.replace(/\n/g, '<br>') }} />
       ) : null}
 
