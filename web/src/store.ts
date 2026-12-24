@@ -25,6 +25,9 @@ export interface Settings {
 
 export const defaultSettings: Settings = { language: 'en', maxBitrate: 0, subtitlesByDefault: false, autoplayNext: true, navSound: false, screensaver: true, downloadWifiOnly: true, subtitleDelayMs: 0 }
 
+/** A list to pick one value from. */
+export interface Choice { title: string; options: string[]; selected: number; onPick: (index: number) => void }
+
 export interface AppCtx {
   api: Api
   session: Session
@@ -44,6 +47,8 @@ export interface AppCtx {
   openMenu: (item: Item, opts?: { confirmDelete?: boolean; inResume?: boolean }) => void
   /** Tablets: choose the quality and download these titles. */
   openDownload: (items: Item[], title: string) => void
+  /** Opens a list to pick one value from. */
+  choose: (c: Choice) => void
   /** The server can't be reached: only what is on the device works. */
   offline: boolean
   retryServer: () => void

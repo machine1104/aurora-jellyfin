@@ -6,7 +6,7 @@ import type { Item, MediaSegment, MediaSource, MediaStream } from '../api/types'
 import { isAndroid } from '../platform'
 import type { Settings } from '../store'
 import { t } from '../i18n'
-import { isOffline, localItem, nextStored, type Download } from '../offline'
+import { audioPickedFor, isOffline, localItem, nextStored, type Download } from '../offline'
 
 export interface Prepared {
   /** Playing from the device. */
@@ -54,6 +54,12 @@ export function findTrack(list: MediaStream[], want: TrackChoice): MediaStream |
     + (!!s.IsHearingImpaired === !!want.sdh ? 2 : 0) + (/comment/i.test(s.Title || '') ? -3 : 0)
   return list.filter((s) => (s.Language || '') === want.lang).sort((a, b) => score(b) - score(a) || a.Index - b.Index)[0]
 }
+
+/** A track picked by hand: two in the same language may differ only in their place in the file. */
+export type PickedTrack = TrackChoice & { index: number }
+export const pickedTrack = (s: MediaStream): PickedTrack => ({ ...choiceOf(s), index: s.Index })
+export const findPicked = (list: MediaStream[], want: PickedTrack): MediaStream | undefined =>
+  list.find((s) => s.Index === want.index && (s.Language || '') === want.lang && (s.Title || '') === (want.title || '')) || findTrack(list, want)
 
 /** Remember the user's choice for the whole series (films: nothing to do, Jellyfin remembers them itself). */
 export function rememberForSeries(api: Api, p: Prepared, kind: 'audio' | 'sub') {
@@ -146,6 +152,10 @@ export async function prepareLocal(api: Api, d: Download, settings: Settings): P
     else if (want?.sub) subtitleIndex = findTrack(streams.filter((s) => s.Type === 'Subtitle'), want.sub)?.Index ?? subtitleIndex
     if (eps) next = eps.find((x) => x.Id !== item.Id) || null
   }
+  // An audio picked by hand comes first: the latest between the one of the download and the one of the player.
+  const later = audioPickedFor(d)
+  if (later) audioIndex = findPicked(streams.filter((s) => s.Type === 'Audio'), later)?.Index ?? audioIndex
+  else if (d.audioPicked) audioIndex = d.audioIndex
   const source: MediaSource = { Id: d.sourceId, MediaStreams: streams }
   return {
     local: d, item, source, url: d.url, isHls: d.hls, playMethod: 'DirectPlay', playSessionId: '',

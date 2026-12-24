@@ -8,7 +8,7 @@ import { backdropUrl, landscapeUrl, logoUrl, posterUrl, TICKS_PER_MS } from './a
 import { deviceProfile, downloadProfile } from './api/profile'
 import type { Item, MediaSegment, MediaSource, MediaStream, Session } from './api/types'
 import { isHandheld, native, onNative } from './platform'
-import { findTrack, playerTrickplay } from './screens/playback'
+import { findPicked, findTrack, playerTrickplay, type PickedTrack } from './screens/playback'
 import { t } from './i18n'
 
 export type Quality = 'original' | '1080' | '720' | '480'
@@ -35,6 +35,8 @@ interface DownloadRequest {
   sourceId: string
   streams: MediaStream[]
   audioIndex?: number
+  /** That audio was picked by hand when downloading. */
+  audioPicked?: boolean
   subtitleIndex: number
   segments: MediaSegment[]
   subs: { index: number; file: string }[]
@@ -126,13 +128,14 @@ export function qualitiesFor(items: Item[]): Quality[] {
 
 export const textSubs = (streams: MediaStream[]) => streams.filter((s) => s.Type === 'Subtitle' && s.IsTextSubtitleStream)
 
-export async function startDownload(api: Api, id: string, q: Quality, audioLang?: string) {
+export async function startDownload(api: Api, id: string, q: Quality, audioWant?: PickedTrack, audioPicked = false) {
   const full = await api.item(id)
   const src = originalSource(full)
   if (!src) throw new Error('NoMediaSource')
   const want = full.Type === 'Episode' && full.SeriesId ? await api.seriesTracks(full.SeriesId) : {}
   const audios = (src.MediaStreams || []).filter((s) => s.Type === 'Audio')
-  const audio = (audioLang !== undefined ? audios.find((s) => (s.Language || '') === audioLang) : undefined)
+  const wanted = audioWant && findPicked(audios, audioWant)
+  const audio = wanted
     || (want.audio && findTrack(audios, want.audio)) || audios.find((s) => s.Index === src.DefaultAudioStreamIndex) || audios[0]
 
   const reduced = REDUCED.find((r) => r.q === q)
@@ -172,11 +175,30 @@ export async function startDownload(api: Api, id: string, q: Quality, audioLang?
     key: keyOf(api.s, id), id, userId: api.s.userId, server: api.s.server, url, hls: !direct,
     title: full.Type === 'Episode' ? `${full.SeriesName} · ${full.Name}` : full.Name,
     quality: q, estBytes: estimate(full, q), addedAt: Date.now(),
-    item, sourceId: src.Id, streams, audioIndex: audio?.Index, subtitleIndex: sub ? sub.Index : -1,
+    item, sourceId: src.Id, streams, audioIndex: audio?.Index, audioPicked: audioPicked && !!wanted, subtitleIndex: sub ? sub.Index : -1,
     segments: await api.segments(id), subs, assets,
     trick: tp ? { width: tp.width, height: tp.height, cols: tp.cols, rows: tp.rows, count: tp.count, interval: tp.interval } : undefined,
   }
   native!.download(JSON.stringify(req))
+}
+
+/* ---------- Audio changed in the player ---------- */
+
+const AUDIO_KEY = 'aurora.offlineAudio'
+type PickedAudio = Record<string, { track: PickedTrack; at: number }>
+const pickedAudio = (): PickedAudio => { try { return JSON.parse(localStorage.getItem(AUDIO_KEY) || '{}') } catch { return {} } }
+const audioKey = (d: Download) => d.userId + '_' + (d.item.SeriesId || d.id)
+
+/** Watching a downloaded title, another audio was picked: it holds for the title, or for the whole series. */
+export function noteAudioPicked(d: Download, track: PickedTrack) {
+  const all = pickedAudio()
+  delete all[audioKey(d)]   // most recent last
+  localStorage.setItem(AUDIO_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-299).concat([[audioKey(d), { track, at: Date.now() }]]))))
+}
+/** …unless the title was downloaded after that, with an audio of its own. */
+export function audioPickedFor(d: Download): PickedTrack | undefined {
+  const p = d.audioPicked ? pickedAudio()[audioKey(d)] : undefined
+  return p && p.at > d.addedAt ? p.track : undefined
 }
 
 /* ---------- Position while away from the server ---------- */

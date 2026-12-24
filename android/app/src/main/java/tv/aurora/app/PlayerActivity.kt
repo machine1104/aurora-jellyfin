@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -63,6 +65,8 @@ class PlayerActivity : Activity() {
 
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
+    /** Tablets and phones: receives play / pause from the headphones, also when they are taken off the ears. */
+    private var session: MediaSession? = null
     private lateinit var overlay: FrameLayout
     private lateinit var bottomBar: LinearLayout
     private lateinit var titleBlock: LinearLayout
@@ -198,6 +202,7 @@ class PlayerActivity : Activity() {
             }
             .build()
         playerView.player = player
+        if (!tv) openSession()
 
         // Subtitles that Jellyfin delivers as separate files.
         val subConfigs = mutableListOf<MediaItem.SubtitleConfiguration>()
@@ -243,6 +248,7 @@ class PlayerActivity : Activity() {
             }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 showPauseBadge(!playWhenReady)
+                updateSession()
                 updateTouchUi()
                 if (!playWhenReady) showOverlay() else if (menuOpen()) showOverlay()  // restart the auto-close countdown
             }
@@ -257,6 +263,29 @@ class PlayerActivity : Activity() {
         // The next episode of a series starts clean, without the controls on top.
         if (req.optBoolean("quiet")) overlay.alpha = 0f else showOverlay()
         ui.post(tick)
+    }
+
+    /* ---------------- Headphones ---------------- */
+
+    private fun openSession() {
+        session = MediaSession(this, "Aurora").apply {
+            setCallback(object : MediaSession.Callback() {
+                override fun onPlay() { if (!finished) player.play() }
+                override fun onPause() { player.pause() }
+                override fun onStop() { player.pause() }
+            }, ui)
+            isActive = true
+        }
+        updateSession()
+    }
+
+    /** Play / pause only: previous and next would lose the place in the film. */
+    private fun updateSession() {
+        val s = session ?: return
+        val state = if (player.playWhenReady) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        s.setPlaybackState(PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP)
+            .setState(state, player.currentPosition, if (player.playWhenReady) 1f else 0f).build())
     }
 
     /* ---------------- UI ---------------- */
@@ -1115,6 +1144,7 @@ class PlayerActivity : Activity() {
     override fun onDestroy() {
         ui.removeCallbacksAndMessages(null)
         io.shutdownNow()
+        session?.release()
         player.release()
         super.onDestroy()
     }

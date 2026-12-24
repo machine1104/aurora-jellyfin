@@ -17,7 +17,7 @@ const BITRATES = [
 const SUB_DELAYS = [0, 100, 200, 300, 400, 500, 750, 1000, 1500, 2000, -500, -250]
 
 export function SettingsScreen() {
-  const { session, settings, setSettings, logout, switchProfile, addProfile, accountCount } = useApp()
+  const { session, settings, setSettings, choose, logout, switchProfile, addProfile, accountCount } = useApp()
   const bi = Math.max(0, BITRATES.findIndex((b) => b.v === settings.maxBitrate))
   const li = Math.max(0, LANGUAGES.findIndex((l) => l.code === settings.language))
   const di = Math.max(0, SUB_DELAYS.indexOf(settings.subtitleDelayMs))
@@ -43,11 +43,13 @@ export function SettingsScreen() {
 
           <div class="settings-list" data-nav-group>
             <button data-nav class="setting" data-row
-              onClick={() => setSettings({ ...settings, language: LANGUAGES[(li + 1) % LANGUAGES.length].code })}>
+              onClick={() => choose({ title: t('settings.language'), options: LANGUAGES.map((l) => l.name), selected: li,
+                onPick: (i) => setSettings({ ...settings, language: LANGUAGES[i].code }) })}>
               <span>{t('settings.language')}</span><span class="value">{LANGUAGES[li].name}</span>
             </button>
             <button data-nav class="setting" data-row
-              onClick={() => setSettings({ ...settings, maxBitrate: BITRATES[(bi + 1) % BITRATES.length].v })}>
+              onClick={() => choose({ title: t('settings.quality'), options: BITRATES.map((b) => b.label || t('settings.qualityAuto')), selected: bi,
+                onPick: (i) => setSettings({ ...settings, maxBitrate: BITRATES[i].v }) })}>
               <span>{t('settings.quality')}</span><span class="value">{BITRATES[bi].label || t('settings.qualityAuto')}</span>
             </button>
             <button data-nav class="setting" data-row

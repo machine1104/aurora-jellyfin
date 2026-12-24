@@ -85,3 +85,10 @@
 .menu-item .menu-value { margin-left: auto; padding-left: 2rem; color: var(--dim); font-weight: 400; font-size: 2.2rem; }
 .menu-item:focus .menu-value { color: inherit; }
 .menu-note { margin: 1.2rem 0.6rem 0; font-size: 2rem; line-height: 1.4; color: var(--dim); }
+
+/* List to pick one value from (language, quality, audio track). */
+.menu .choice-title { margin-bottom: 2.4rem; }
+.choice-list { position: relative; max-height: 62vh; overflow: hidden; margin: 0 -1.6rem; padding: 0.4rem 1.6rem; }
+.touch .choice-list { overflow-y: auto; overscroll-behavior: contain; }
+.choice-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-item .choice-tick { margin-right: 0; vertical-align: middle; }

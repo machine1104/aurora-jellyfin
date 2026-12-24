@@ -5,8 +5,8 @@ import { Icon } from '../components/Icon'
 import { focusEl, focusFirst } from '../nav/focus'
 import { isAndroid, isBackKey, native, onNative, type NativePlayRequest } from '../platform'
 import { useApp } from '../store'
-import { findDownload, isOffline, localFile, notePosition } from '../offline'
-import { parseVtt, prepare, prepareLocal, rememberForSeries, reportBody, streamLabel, trickplay, trickStyle, vttUrl, type Cue, type PrepareOpts, type Prepared } from './playback'
+import { findDownload, isOffline, localFile, noteAudioPicked, notePosition } from '../offline'
+import { parseVtt, pickedTrack, prepare, prepareLocal, rememberForSeries, reportBody, streamLabel, trickplay, trickStyle, vttUrl, type Cue, type PrepareOpts, type Prepared } from './playback'
 import { remPx } from '../nav/focus'
 import { locale, t, type TextKey } from '../i18n'
 
@@ -110,7 +110,12 @@ function NativePlayer({ id, startMs = 0 }: { id: string; startMs?: number }) {
       }),
       // The user picked a track in the panel (not one applied by itself at the start).
       onNative('choice', (d: { kind: 'audio' | 'sub' } & NativeTracks) => {
-        if (prep.current) { noteTracks(prep.current, d); rememberForSeries(api, prep.current, d.kind) }
+        const p = prep.current
+        if (!p) return
+        noteTracks(p, d)
+        rememberForSeries(api, p, d.kind)
+        const audio = p.audioStreams.find((s) => s.Index === p.audioIndex)
+        if (p.local && d.kind === 'audio' && audio) noteAudioPicked(p.local, pickedTrack(audio))
       }),
       onNative('stopped', (d: { positionMs: number } & NativeTracks) => {
         const p = prep.current

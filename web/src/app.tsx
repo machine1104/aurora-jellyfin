@@ -5,7 +5,7 @@ import { ensureFocus, focusEl, focusFirst, focusSpot, setNavSound, spotOf, start
 import { exitApp, isHandheld, native, setBackHandler } from './platform'
 import { canDownload, setOffline as noteOffline, syncPositions } from './offline'
 import { Icon } from './components/Icon'
-import { Ctx, loadAccounts, loadSettings, saveAccounts, saveSettings, sameAccount, type AppCtx, type Route, type Settings } from './store'
+import { Ctx, loadAccounts, loadSettings, saveAccounts, saveSettings, sameAccount, type AppCtx, type Choice, type Route, type Settings } from './store'
 import { Login } from './screens/Login'
 import { Home } from './screens/Home'
 import { Library } from './screens/Library'
@@ -14,6 +14,7 @@ import { Search } from './screens/Search'
 import { SettingsScreen } from './screens/Settings'
 import { Player } from './screens/Player'
 import { Downloads } from './screens/Downloads'
+import { ChoiceSheet } from './components/ChoiceSheet'
 import { DownloadSheet } from './components/DownloadSheet'
 import { ItemMenu } from './components/ItemMenu'
 import { Screensaver } from './components/Screensaver'
@@ -167,6 +168,20 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
   const dlRef = useRef(dl)
   dlRef.current = dl
 
+  const [choice, setChoice] = useState<Choice | null>(null)
+  const choiceRef = useRef(choice)
+  choiceRef.current = choice
+  const choiceReturn = useRef<HTMLElement | null>(null)
+  function choose(c: Choice) {
+    choiceReturn.current = document.activeElement as HTMLElement
+    setChoice(c)
+  }
+  function closeChoice() {
+    setChoice(null)
+    const el = choiceReturn.current
+    requestAnimationFrame(() => { if (el && el.isConnected) focusEl(el, { instant: true }) })
+  }
+
   const toastTimer = useRef<number | undefined>(undefined)
   function toast(msg: string) {
     setToastMsg(msg)
@@ -190,6 +205,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
   }
 
   function back() {
+    if (choiceRef.current) { closeChoice(); return }
     if (dlRef.current) { setDl(null); return }
     if (menuRef.current) { closeMenu(); return }
     if (document.querySelector('.sidebar-layer')) { window.dispatchEvent(new Event('aurora-close-sidebar')); return }
@@ -246,6 +262,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
     baseRoute: stack[0].route,
     openMenu,
     openDownload: (items, title) => setDl({ items, title }),
+    choose,
     offline,
     retryServer: () => { connect.current() },
   }
@@ -262,6 +279,7 @@ function Main({ session, accounts, onLogout, onSwitch, onAdd }: {
       ) : null}
       {dl ? <DownloadSheet items={dl.items} title={dl.title} onClose={() => setDl(null)} /> : null}
       {menuItem ? <ItemMenu item={menuItem} startConfirm={menuConfirm} inResume={menuInResume} onClose={closeMenu} onChanged={onItemChanged} /> : null}
+      {choice ? <ChoiceSheet choice={choice} onClose={closeChoice} /> : null}
       {saver ? <Screensaver /> : null}
       <div class={'toast' + (toastMsg ? ' show' : '')}>{toastMsg}</div>
     </Ctx.Provider>
